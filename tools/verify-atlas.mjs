@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+
+export async function verifyWeapons(page) {
+  const tested = await page.evaluate(() => {
+    const newWeapons = Object.entries(Catalog.weapons).filter(([, w]) => w.number > 4);
+    const icons = new Set();
+    for (const [id, w] of newWeapons) {
+      const s = Game.reset(),
+        p = s.player;
+      const pool = Object.keys(Catalog.weapons).filter((k) => !s.weapons[k]);
+      const random = Math.random;
+      Game.pause('bag');
+      const previews = [...document.querySelectorAll('.prize-pool [data-prize]')].map(
+        (el) => el.dataset.prize,
+      );
+      if (previews.length !== pool.length || !previews.includes(id) || previews.includes('cards'))
+        throw Error('First-spin preview failed for ' + id);
+      s.coins = Game.mode.spinCost;
+      try {
+        Math.random = () => (pool.indexOf(id) + 0.5) / pool.length;
+        if (Game.drawPrize()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
+          throw Error('Prize pool failed for ' + id);
+      } finally {
+        Math.random = random;
+      }
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 64;
+      Art.symbol(tile.getContext('2d'), id, 32, 32);
+      if (!Art.symbols[id]) throw Error('Missing symbol for ' + id);
+      icons.add(tile.toDataURL());
+      // Isolate the new prize from the starter card and keep a stationary target in its path.
+      s.weapons = { [id]: 1 };
+      const target = s.enemies[0];
+      Object.assign(target, {
+        x: p.x + (w.style === 'orbit' ? w.radius : 72),
+        y: p.y,
+        hp: 10000,
+        maxHp: 10000,
+        speed: 0,
+      });
+      s.enemies = [target];
+      s.drops = [];
+      s.spawnIn = 99;
+      Game.resume();
+      Game.begin();
+      for (let i = 0; i < 24 && target.hp === 10000; i++) advance();
+      if (!(target.hp < 10000)) throw Error('No combat hit for ' + id);
+      if (['chain', 'nova'].includes(w.style) && !s.fx.some((fx) => fx.kind === 'cast' && fx.weapon === id))
+        throw Error('Missing cast illustration for ' + id);
+    }
+    const s = Game.reset();
+    s.spins = 4;
+    s.weapons = { cards: 6, crescent: 3, chime: 1, drum: 6 };
+    Game.pause('bag');
+    const eligible = [...document.querySelectorAll('.prize-pool [data-prize]')].map((el) => el.dataset.prize);
+    if (eligible.length !== 2 || !eligible.includes('crescent') || !eligible.includes('chime'))
+      throw Error('Full backpack preview must show only available upgrades');
+    s.weapons.crescent = s.weapons.chime = 6;
+    const finalPool = Game.prizePool();
+    if (finalPool.newWeapons.length || finalPool.upgrades.length || finalPool.boosts.length !== 3)
+      throw Error('Maxed loadout must draw from stat rewards');
+    Game.resume();
+    return { weapons: newWeapons.length, distinctIcons: icons.size };
+  });
+  assert.deepEqual(tested, { weapons: 30, distinctIcons: 30 });
+  console.log('Passed all 30 new prize draws, distinct illustrations and combat hits.');
+}
+
+export async function verifyProgression(page) {
+  const checked = await page.evaluate(() => {
+    const mode = Game.mode,
+      canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 80;
+    const c = canvas.getContext('2d');
+    for (const [id, base] of Object.entries(Catalog.weapons)) {
+      const art = new Set();
+      let previous;
+      for (let level = 1; level <= Progression.maxLevel; level++) {
+        const w = Progression.weapon(id, level);
+        if (previous && !(w.damage > previous.damage && w.cooldown < previous.cooldown))
+          throw Error('Weapon growth ' + id + ' Lv.' + level);
+        c.clearRect(0, 0, 80, 80);
+        c.drawImage(Art.symbolTile(id, level), 0, 0, 80, 80);
+        art.add(canvas.toDataURL());
+        previous = w;
+      }
+      if (art.size !== 6) throw Error('Repeated weapon appearance ' + id);
+      // Hold a single target still and measure damage from the equipped Lv.6 weapon.
+      const s = Game.reset(),
+        p = s.player,
+        w = Progression.weapon(id, 6);
+      s.weapons = { [id]: 6 };
+      s.spawnIn = 99;
+      s.drops = [];
+      const target = s.enemies[0];
+      Object.assign(target, {
+        x: p.x + (base.style === 'orbit' ? w.radius : 68),
+        y: p.y,
+        hp: 10000,
+        maxHp: 10000,
+        speed: 0,
+      });
+      s.enemies = [target];
+      Game.begin();
+      for (let k = 0; k < 100 && target.hp === 10000; k++) advance(1, 1000 / 60);
+      const hits = (10000 - target.hp) / w.damage;
+      if (hits < 0.99 || Math.abs(hits - Math.round(hits)) > 0.001) throw Error('Lv.6 damage ' + id);
+    }
+    for (const difficulty of Object.keys(Catalog.difficulties)) {
+      const s = Game.reset(difficulty);
+      s.weapons = {};
+      s.drops = [];
+      s.bossIndex = mode.bosses.length;
+      Game.begin();
+      for (let wave = 1; wave <= mode.waves.length; wave++) {
+        s.time = (wave - 1) * mode.waveSeconds + 0.01;
+        s.spawnIn = 0;
+        s.enemies = [];
+        advance(2, 1000 / 60);
+        const e = s.enemies[0];
+        const expected = Progression.enemy(Catalog.enemies[e.type], wave, mode, s.difficulty);
+        if (
+          e.spawnWave !== wave ||
+          e.maxHp !== expected.hp ||
+          e.damage !== expected.damage ||
+          e.speed !== expected.speed
+        )
+          throw Error('Spawn growth ' + difficulty + ' wave ' + wave);
+        if (wave < mode.waves.length) {
+          e.hp -= 3;
+          const hp = e.hp;
+          s.time = wave * mode.waveSeconds - 0.005;
+          advance(2, 1000 / 60);
+          if (e.hp !== hp || e.spawnWave !== wave) throw Error('Live enemy changed at wave boundary');
+        }
+      }
+      for (const [i, slot] of mode.bosses.entries()) {
+        s.bossIndex = i;
+        s.time = slot.at - 0.006;
+        s.enemies = [];
+        s.spawnIn = 99;
+        advance(2, 1000 / 60);
+        const boss = s.enemies.find((e) => e.boss);
+        const stats = Progression.enemy(
+          Catalog.enemies[boss.type],
+          Progression.waveAt(mode, slot.at),
+          mode,
+          s.difficulty,
+        );
+        if (
+          boss.hp !== stats.hp ||
+          boss.skillInterval !== stats.skillInterval ||
+          boss.skillDamage !== stats.skillDamage
+        )
+          throw Error('Boss growth ' + boss.type);
+      }
+    }
+    Game.reset();
+    return Object.keys(Catalog.weapons).length * Progression.maxLevel;
+  });
+  assert.equal(checked, 204);
+  console.log(
+    'Passed 204 weapon appearances and stat sets, max-level combat, and enemy growth on both difficulties.',
+  );
+}
+
+export async function verifyAtlas(browser, port) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    for (const url of [
+      'http://127.0.0.1:' + port + '/atlas.html',
+      new URL('../atlas.html', import.meta.url).href,
+    ]) {
+      await page.goto(url);
+      await page.locator('.entry[data-key="weapon-apple"]').click();
+      const plate = page.locator('.record-plate canvas');
+      const before = await plate.evaluate((c) => c.toDataURL());
+      await page.getByRole('button', { name: 'Lv.6', exact: true }).click();
+      assert.notEqual(await plate.evaluate((c) => c.toDataURL()), before);
+      assert.equal(await page.locator('.stat-list dd').first().innerText(), '100+12');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#record').open);
+      await page.locator('.entry[data-key="mob-die"]').click();
+      await page.getByRole('button', { name: '第 6 波', exact: true }).click();
+      assert.equal(await page.locator('.stat-list dd').first().innerText(), '47+17');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#record').open);
+      const cards = page.locator('.entry');
+      const count = await page.evaluate(() => Archive.entries.length);
+      assert.equal(await cards.count(), count);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      await page.locator('#show-new').click();
+      assert.equal(await cards.count(), 30);
+      await page.locator('#mechanic').selectOption('return');
+      assert.equal(await cards.count(), 5);
+      await cards.first().click();
+      const first = await page.locator('#record-title').innerText();
+      await page.locator('#next').click();
+      assert.notEqual(await page.locator('#record-title').innerText(), first);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#record').open);
+      await page.locator('[data-group="boss"]').click();
+      await page.locator('#query').fill('B-001');
+      assert.equal(await cards.count(), 1);
+      await cards.first().click();
+      await page.locator('.related').click();
+      assert.equal(await page.locator('#record-title').innerText(), '黄铜轴承');
+      await page.locator('.related').click();
+      assert.equal(await page.locator('#record-title').innerText(), '旋风轮盘');
+      await page.locator('#close-record').click();
+      await page.waitForFunction(() => !document.querySelector('#record').open);
+      await page.locator('#query').fill('unmatched-input');
+      await page.locator('#clear').click();
+      assert.equal(await cards.count(), count);
+      await page.goto(url + '#item-coin');
+      assert.equal(await page.locator('#record-title').innerText(), '游园硬币');
+      await page.locator('#close-record').click();
+      assert.deepEqual(errors, []);
+    }
+    console.log(
+      'Passed HTTP and offline atlas browsing, search, filters, details, related drops and mobile layout.',
+    );
+  } finally {
+    await page.close();
+  }
+}

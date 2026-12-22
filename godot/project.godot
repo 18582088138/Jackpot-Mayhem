@@ -1,0 +1,12 @@
+; Carnival Grounds map and encounter workbench
+config_version=5
+[application]
+config/name="Jackpot Survivors — Midway Workbench"
+run/main_scene="res://Midway.tscn"
+[display]
+window/size/viewport_width=1000
+window/size/viewport_height=650
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.095, 0.115, 0.13, 1)
+

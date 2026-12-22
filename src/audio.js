@@ -1,0 +1,278 @@
+'use strict';
+window.Sound = (() => {
+  let ctx, master, bank, room, effectsBus, musicGain, band;
+  let enabled = true, scene, timer, step = 0, nextTime = 0, variation = 0;
+  try {
+    enabled = localStorage.getItem('jackpot.sound') !== 'off';
+  } catch (e) {}
+
+  function makeEffectsBus() {
+    const gain = ctx.createGain();
+    gain.connect(master);
+    gain.connect(room);
+    return gain;
+  }
+  function retire(gain) {
+    gain.gain.setTargetAtTime(0, ctx.currentTime, 0.004);
+    setTimeout(() => gain.disconnect(), 80);
+  }
+  function wake() {
+    if (!enabled) return;
+    if (!ctx) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      ctx = new Audio({ latencyHint: 'interactive' });
+      bank = makeSoundBank(ctx);
+      master = ctx.createGain();
+      master.gain.value = 0.83;
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -8;
+      compressor.knee.value = 6;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.12;
+      const output = ctx.createGain();
+      output.gain.value = 0.74;
+      master.connect(compressor).connect(output).connect(ctx.destination);
+      musicGain = ctx.createGain();
+      musicGain.connect(master);
+      // A short stereo room on the effects return keeps the drum and bass attacks dry.
+      room = ctx.createConvolver();
+      const n = Math.ceil(ctx.sampleRate * 0.14);
+      const impulse = ctx.createBuffer(2, n, ctx.sampleRate);
+      let seed = 392;
+      for (let ch = 0; ch < 2; ch++) {
+        const out = impulse.getChannelData(ch);
+        let smooth = 0;
+        for (let i = Math.floor(ctx.sampleRate * (0.009 + ch * 0.004)); i < n; i++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          smooth += 0.32 * (seed / 2147483648 - 1 - smooth);
+          out[i] = smooth * (1 - i / n) ** 3;
+        }
+      }
+      room.buffer = impulse;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.10;
+      room.connect(wet).connect(master);
+      effectsBus = makeEffectsBus();
+      ctx.onstatechange = syncMusic;
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    syncMusic();
+  }
+  function voice(bus, name, t, level, rate = 1, position = 0, length = Infinity) {
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = bank[name];
+    source.playbackRate.value = rate;
+    gain.gain.value = level;
+    let pan;
+    if (typeof position === 'object') {
+      pan = ctx.createPanner();
+      pan.panningModel = 'HRTF';
+      pan.rolloffFactor = 0.48;
+      pan.setPosition(position.x, -0.3, position.z);
+    } else if (position && ctx.createStereoPanner) {
+      pan = ctx.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, position));
+    }
+    source.connect(gain);
+    if (pan) gain.connect(pan).connect(bus);
+    else gain.connect(bus);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      pan?.disconnect();
+    };
+    source.start(t);
+    if (length < source.buffer.duration / rate) {
+      gain.gain.setValueAtTime(level, t + length - 0.015);
+      gain.gain.linearRampToValueAtTime(0, t + length);
+      source.stop(t + length);
+    }
+  }
+
+  const transpose = (semitones) => 2 ** (semitones / 12);
+  function jingle(emit, pitches, spacing, level) {
+    pitches.forEach((n, i) => emit('mallet', level, transpose(n), i * spacing));
+  }
+  const effects = {
+    shot: (emit, v) => { emit('flick', 0.34, v); emit('cardEdge', 0.26, 1.23 * v); },
+    lob: (emit, v) => { emit('knock', 0.32, 0.72 * v); emit('flick', 0.18, 0.78 * v, 0.024); },
+    return: (emit, v) => { emit('rush', 0.34, 1.6 * v); emit('flick', 0.21, 1.1 * v, 0.038); },
+    chain: (emit, v) => { emit('zap', 0.39, v); emit('zap', 0.18, 1.5 * v, 0.055); },
+    orbit: (emit, v) => { emit('body', 0.48, 1.10 * v); emit('clink', 0.31, 0.69 * v, 0.008); },
+    rim: (emit, v) => { emit('cardEdge', 0.50, 0.96 * v); emit('clink', 0.28, 0.78 * v, 0.014); },
+    arcHit: (emit, v) => { emit('tick', 0.40, 1.24 * v); emit('zap', 0.36, 1.39 * v); },
+    waveHit: (emit, v) => { emit('body', 0.66, 0.84 * v); emit('knock', 0.27, 0.71 * v, 0.024); },
+    hit: (emit, v) => { emit('knock', 0.50, 1.16 * v); emit('body', 0.43, 1.04 * v, 0.005); },
+    heavy: (emit, v) => { emit('body', 0.82, 0.81 * v); emit('crunch', 0.54, 1.12 * v, 0.013); },
+    pop: (emit, v) => emit('crunch', 0.73, v),
+    blast: (emit, v) => emit('boom', 0.84, v),
+    nova: (emit, v) => { emit('boom', 0.78, 1.12 * v); emit('rush', 0.34, 0.85, 0.044); },
+    dash: (emit) => emit('rush', 0.70),
+    hurt: (emit) => { emit('crunch', 0.67, 0.84); emit('alarm', 0.39, 0.87, 0.033); },
+    defeat: (emit) => {
+      emit('crunch', 0.68, 0.78);
+      [0, -4, -7].forEach((n, i) => emit('alarm', 0.40, transpose(n), 0.10 + i * 0.15));
+    },
+    coin: (emit, v) => { emit('clink', 0.30, v); emit('clink', 0.15, 1.5 * v, 0.048); },
+    level: (emit) => jingle(emit, [-12, -5, 0, 4, 7], 0.064, 0.37),
+    spin: (emit) => { emit('knock', 0.52, 0.84); emit('rush', 0.27, 1.35); },
+    reelTick: (emit, v) => emit('tick', 0.19, v),
+    reelStop: (emit) => { emit('knock', 0.52, 1.38); emit('clink', 0.20, 0.83); },
+    reward: (emit) => { jingle(emit, [-5, 0, 4, 7, 12], 0.085, 0.40); emit('organ', 0.23, 2, 0.34); },
+    relic: (emit) => {
+      emit('clink', 0.40, 0.86);
+      jingle(emit, [0, 7, 12, 16], 0.064, 0.38);
+      emit('organ', 0.25, transpose(7), 0.19);
+    },
+    warning: (emit) => { emit('alarm', 0.43, 1.5); emit('alarm', 0.35, 1.78, 0.13); },
+    boss: (emit) => {
+      emit('boom', 0.72, 0.85);
+      [0, 0, -5].forEach((n, i) => emit('alarm', 0.49, transpose(n), i * 0.18));
+    },
+    bossBreak: (emit) => {
+      emit('boom', 0.96, 0.85);
+      emit('crunch', 0.48, 0.70, 0.09);
+      emit('clink', 0.28, 0.82, 0.16);
+    },
+  };
+  const cooldown = {
+    shot: 0.055, lob: 0.08, return: 0.08, chain: 0.09, orbit: 0.075, hit: 0.054, heavy: 0.07,
+    rim: 0.055, arcHit: 0.065, waveHit: 0.08, pop: 0.067, blast: 0.10, nova: 0.10,
+    coin: 0.052, reward: 0.15, warning: 0.22,
+  };
+  const lastSound = new Map();
+  const rates = [1, 0.955, 1.045, 0.98, 1.025];
+  const accents = { heavy: 0.65, blast: 0.77, nova: 0.77, hurt: 0.56, boss: 0.54, bossBreak: 0.45,
+    level: 0.74, reward: 0.70, relic: 0.61 };
+  function play(kind, position = 0, pitch = 1) {
+    if (!enabled || !ctx || !effects[kind]) return;
+    const t = ctx.currentTime;
+    if (t - (lastSound.get(kind) ?? -1) < (cooldown[kind] ?? 0)) return;
+    lastSound.set(kind, t);
+    const emit = (name, level, rate = 1, delay = 0) => voice(effectsBus, name, t + delay, level, rate, position);
+    effects[kind](emit, pitch * rates[variation++ % rates.length]);
+    if (band && accents[kind]) {
+      const gain = musicGain.gain;
+      gain.cancelScheduledValues(t);
+      gain.setTargetAtTime(accents[kind], t, 0.008);
+      gain.setTargetAtTime(1, t + 0.085, 0.095);
+    }
+  }
+  function playAt(kind, x, y, listener, pitch = 1) {
+    play(kind, { x: (x - listener.x) / 160, z: (y - listener.y) / 160 }, pitch);
+  }
+
+  // Eight bars in D minor. Each hook entry is a sixteenth-note slot and a pitch above D4.
+  const score = [
+    { root: 0, chord: [3, 7, 10], hook: [[0, 7], [3, 10], [6, 12], [10, 7]] },
+    { root: 0, chord: [3, 7, 9], hook: [[2, 5], [5, 7], [8, 3], [14, 2]] },
+    { root: 5, chord: [3, 8, 12], hook: [[0, 5], [3, 8], [6, 15], [11, 12]] },
+    { root: 7, chord: [2, 5, 11], hook: [[2, 11], [6, 7], [12, 2]] },
+    { root: -4, chord: [0, 5, 8], hook: [[0, 8], [3, 12], [6, 15], [10, 12]] },
+    { root: 5, chord: [0, 3, 8], hook: [[2, 15], [5, 12], [8, 5], [14, 7]] },
+    { root: 0, chord: [3, 7, 10], hook: [[0, 12], [4, 10], [7, 7], [10, 3]] },
+    { root: 7, chord: [2, 7, 11], hook: [[0, 4], [3, 7], [6, 11], [12, 7], [14, 11]] },
+  ];
+  const sixteenth = 60 / 132 / 4;
+  const swing = (index) => (index % 2) * 0.014;
+  function scoreStep(index, t) {
+    const i = index % 16, bar = Math.floor(index / 16) % score.length;
+    const { root, chord, hook } = score[bar];
+    const boss = scene.bossIndex > scene.bossCount;
+    const driving = boss || scene.wave >= 3;
+    const drum = (name, level, pan = 0, rate = 1) => voice(band, name, t, level, rate, pan);
+    if (i === 0 || i === 8 || (i === 10 && bar % 2 === 0) || (boss && i % 4 === 0))
+      drum('kick', i % 4 ? 0.44 : 0.61);
+    if (i === 4 || i === 12) drum('snare', 0.45, -0.07, i === 12 ? 1.03 : 1);
+    if (driving && bar % 2 && (i === 15 || (boss && i === 10))) drum('snare', 0.17, 0.14, 1.14);
+    if (i % 2 === 0) drum(i === 14 && bar % 2 ? 'openHat' : 'hat', i % 4 ? 0.20 : 0.12, 0.32);
+    else if (driving && i % 4 === 3) drum('hat', 0.087, -0.25, 1.12);
+
+    let bass;
+    if (i === 0 || i === 8) bass = root + (i === 8 && bar % 2 === 0 ? 12 : 0);
+    if (i === 6 || (i === 11 && driving)) bass = root + 7;
+    if (i === 14) bass = score[(bar + 1) % score.length].root - 1;
+    if (bass !== undefined) {
+      const short = i % 4 !== 0;
+      voice(band, 'bass', t + 0.005, short ? 0.37 : 0.46, transpose(bass), 0, sixteenth * (short ? 1.4 : 2.85));
+    }
+    if (i === 2 || i === 10 || (driving && i === 7 && bar % 2 === 0)) {
+      chord.forEach((n, j) => voice(band, 'organ', t + j * 0.004, 0.102, transpose(n), -0.33 + j * 0.24, 0.105));
+    }
+    for (const [slot, n] of hook) {
+      if (slot !== i) continue;
+      voice(band, 'mallet', t, 0.31, transpose(n - 12), -0.12, 0.26);
+      if (boss) voice(band, 'organ', t + 0.012, 0.105, transpose(n), 0.22, 0.15);
+    }
+  }
+  function fillScore() {
+    const now = ctx.currentTime;
+    // After a main-thread stall, skip missed notes and keep the original downbeat.
+    if (nextTime < now - 0.018) {
+      const missed = Math.ceil((now - nextTime) / sixteenth);
+      nextTime += missed * sixteenth;
+      step += missed;
+    }
+    while (nextTime < now + 0.16) {
+      scoreStep(step, nextTime + swing(step));
+      nextTime += sixteenth;
+      step++;
+    }
+  }
+  function stopBand() {
+    if (!band) return;
+    clearInterval(timer);
+    // Resume at the first unheard step, including notes inside the look-ahead window.
+    while (step > 0 && nextTime - sixteenth + swing(step - 1) > ctx.currentTime) {
+      nextTime -= sixteenth;
+      step--;
+    }
+    retire(band);
+    band = null;
+  }
+  function syncMusic() {
+    if (!enabled || ctx?.state !== 'running' || scene?.phase !== 'playing') {
+      stopBand();
+      return;
+    }
+    if (band) return;
+    band = ctx.createGain();
+    band.gain.value = 0.68;
+    band.connect(musicGain);
+    nextTime = ctx.currentTime + 0.025;
+    fillScore();
+    timer = setInterval(fillScore, 32);
+  }
+  function setScene(state) {
+    if (state !== scene) {
+      stopBand();
+      step = 0;
+      lastSound.clear();
+      if (effectsBus) {
+        retire(effectsBus);
+        effectsBus = makeEffectsBus();
+      }
+    }
+    scene = state;
+    syncMusic();
+  }
+  function toggle() {
+    enabled = !enabled;
+    try {
+      localStorage.setItem('jackpot.sound', enabled ? 'on' : 'off');
+    } catch (e) {}
+    if (enabled) wake();
+    else {
+      stopBand();
+      if (effectsBus) {
+        retire(effectsBus);
+        effectsBus = makeEffectsBus();
+      }
+    }
+    if (master) master.gain.setTargetAtTime(enabled ? 0.83 : 0, ctx.currentTime, 0.006);
+    return enabled;
+  }
+  return { wake, play, playAt, setScene, toggle, get enabled() { return enabled; } };
+})();

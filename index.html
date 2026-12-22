@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#191d23" />
+    <title>Jackpot Survivors · 游园幸存者</title>
+    <link rel="icon" type="image/png" href="assets/ticket.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="mast">
+        <div class="brand" aria-label="Jackpot Survivors">
+          <canvas id="brand-art" width="150" height="120"></canvas>
+          <div class="wordmark"><strong>JACKPOT</strong><span>SURVIVORS</span></div>
+        </div>
+        <div class="mast-actions">
+          <a id="open-atlas" class="atlas-link" href="atlas.html?from=game" target="_blank" rel="noopener"><i data-icon="book"></i> 游园图鉴</a>
+          <button id="audio" class="utility" title="切换声音 [M]" aria-label="切换声音">
+            <i data-icon="sound"></i></button
+          ><button id="help" class="utility" title="玩法指南 [?]" aria-label="玩法指南">
+            <i data-icon="help"></i></button
+          ><button id="full" class="utility" title="全屏 [F]" aria-label="切换全屏">
+            <i data-icon="full"></i>
+          </button>
+        </div>
+      </header>
+      <div class="layout">
+        <section class="play-column">
+          <div class="board">
+            <header class="board-bar">
+              <div class="stage-name">
+                <span class="stage-no">01</span>
+                <div>
+                  <small>CARNIVAL GROUNDS</small>
+                  <h1>嘉年华广场</h1>
+                </div>
+              </div>
+              <div class="live"><b></b><span id="live-label">游园开放</span></div>
+              <span class="bar-sep"></span
+              ><button id="pause" title="暂停 [Esc]" aria-label="暂停游戏"><i data-icon="pause"></i></button>
+            </header>
+            <div id="viewport" tabindex="0" aria-label="嘉年华广场游戏区域">
+              <canvas id="field"></canvas><canvas id="gpu" aria-hidden="true"></canvas>
+              <div class="hud-top">
+                <div class="time-pill"><i data-icon="clock"></i><b id="time">00:00</b></div>
+                <div class="wave-pill">WAVE <b id="wave">01</b></div>
+              </div>
+              <div class="kills-pill" title="击败数"><i data-icon="skull"></i><b id="kills">0</b></div>
+              <div class="world-caption"><i></i> <span id="scene-text">移动开始游园</span> <i></i></div>
+              <div id="boss-bar" hidden><span></span><b></b></div>
+              <div id="toast" role="status"></div>
+              <button class="touch-action" id="touch-dash" aria-label="冲刺"><i data-icon="bolt"></i></button>
+              <div id="stick" hidden><b></b></div>
+            </div>
+            <div class="vitals">
+              <div class="portrait"><canvas id="portrait" width="84" height="84"></canvas></div>
+              <div class="meters">
+                <div class="health-line">
+                  <strong>角子小子</strong><span><i data-icon="heart"></i><b id="hp">100 / 100</b></span>
+                </div>
+                <div class="health-track"><b id="hp-fill"></b></div>
+                <div class="xp-line">
+                  <strong>LV.<b id="level">1</b></strong>
+                  <div class="xp-track"><b id="xp-fill"></b></div>
+                  <span id="xp">0 / 5</span>
+                </div>
+              </div>
+              <div class="dash-box">
+                <div class="dash-icon"><i data-icon="bolt"></i></div>
+                <div><small>DASH</small><b id="dash-state">冲刺就绪</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="controls">
+            <span
+              ><kbd>W</kbd><span class="keyrow"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span
+            ><em>移动</em><kbd class="widekey">SPACE</kbd><em>冲刺</em><kbd>B</kbd><em>背包</em><kbd>ESC</kbd
+            ><em>暂停</em>
+            <div class="auto"><b></b> 自动攻击</div>
+          </div>
+        </section>
+        <aside>
+          <section class="cabinet">
+            <div class="cab-trim"></div>
+            <div class="cabinet-head">
+              <small><i></i> POCKET MACHINE <i></i></small>
+              <h2>LUCKY SPIN</h2>
+              <span class="screw s1"></span><span class="screw s2"></span>
+            </div>
+            <div class="cabinet-body">
+              <div class="reel-frame">
+                <div class="reels">
+                  <div><canvas class="reel" width="140" height="130"></canvas></div>
+                  <div><canvas class="reel" width="140" height="130"></canvas></div>
+                  <div><canvas class="reel" width="140" height="130"></canvas></div>
+                </div>
+                <span class="pay-left"></span><span class="pay-right"></span>
+              </div>
+              <div class="wallet">
+                <span><i data-icon="coin"></i> 投币进度</span><strong><b id="coins">0</b> / 5</strong>
+              </div>
+              <div class="coin-lamps" id="lamps"><i></i><i></i><i></i><i></i><i></i></div>
+              <button id="spin" class="spin">
+                <i data-icon="lever"></i><span>启动摇奖</span><kbd>B</kbd>
+              </button>
+              <div class="cab-note" id="spin-note">集满 5 枚硬币，摇取武器或属性</div>
+            </div>
+          </section>
+          <section class="loadout">
+            <header>
+              <div class="section-icon"><i data-icon="cards"></i></div>
+              <div>
+                <small>LOADOUT</small>
+                <h2>武器背包</h2>
+              </div>
+              <span id="slots">01 / 04</span>
+            </header>
+            <div id="weapons"></div>
+          </section>
+          <section class="park-map">
+            <header>
+              <span><i data-icon="map"></i> 游园导览</span><small>PARK MAP</small>
+            </header>
+            <canvas id="map-art" width="540" height="150" aria-label="广场地图与角色位置"></canvas>
+            <div class="next-ride">
+              <canvas id="ride-portrait" width="92" height="84" aria-hidden="true"></canvas>
+              <div class="ride-info">
+                <small id="ride-status">下一设施</small>
+                <strong id="next-ride"></strong>
+                <span id="ride-loot"></span>
+              </div>
+              <b id="next-time"></b>
+            </div>
+          </section>
+          <button class="manual-link" id="guide">
+            <span><i data-icon="book"></i> 游园手册</span><i data-icon="right"></i>
+          </button>
+        </aside>
+      </div>
+      <footer>
+        <div><b class="footer-star">✦</b> JACKPOT SURVIVORS</div>
+        <span>ARCADE EDITION <b>◆</b> VOL. 01</span>
+      </footer>
+    </main>
+    <dialog id="dialog"><div id="dialog-content"></div></dialog>
+    <script src="data/catalog.js"></script>
+    <script src="src/progression.js"></script>
+    <script src="data/tokens.js"></script>
+    <script src="src/art.js"></script>
+    <script src="src/weapon-art.js"></script>
+    <script src="src/scenery.js"></script>
+    <script src="src/boss-art.js"></script>
+    <script src="src/world.js"></script>
+    <script src="src/sound-bank.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="dist/graphics.js"></script>
+    <script src="src/boss-attacks.js"></script>
+    <script src="src/boss-loot.js"></script>
+    <script src="src/combat-art.js"></script>
+    <script src="src/game.js"></script>
+    <script src="src/ui.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1253 @@
+{
+  "active": {
+    "map": "midway",
+    "mode": "survival",
+    "difficulty": "normal",
+    "character": "lucky"
+  },
+  "characters": {
+    "lucky": {
+      "english": "LUCKY KID",
+      "description": "把摇奖机背在身上的游园领队。开局带着飞旋扑克牌，靠收集硬币扩充本局背包。",
+      "name": "角子小子",
+      "skin": "hero",
+      "speed": 161,
+      "health": 100,
+      "weapon": "cards",
+      "magnet": 65
+    }
+  },
+  "modes": {
+    "survival": {
+      "duration": 180,
+      "coinChance": 0.29,
+      "spinCost": 5,
+      "bosses": [
+        {
+          "at": 46,
+          "pool": [
+            "roulette",
+            "popcorn",
+            "claw",
+            "teacup",
+            "duck",
+            "hammer",
+            "kite",
+            "conductor"
+          ]
+        },
+        {
+          "at": 105,
+          "pool": [
+            "bossSlot",
+            "mirror",
+            "organ",
+            "carousel",
+            "floss",
+            "bumper",
+            "yoyo",
+            "balloon"
+          ]
+        },
+        {
+          "at": 164,
+          "pool": [
+            "bossTent",
+            "train",
+            "film",
+            "tarot",
+            "puppet",
+            "clock",
+            "eclipse"
+          ]
+        }
+      ],
+      "waveSeconds": 30,
+      "victory": "surviveAndClear",
+      "weaponSlots": 4
+    }
+  },
+  "difficulties": {
+    "normal": {
+      "name": "标准",
+      "damage": 1,
+      "speed": 1,
+      "population": 1
+    },
+    "expert": {
+      "name": "高压",
+      "damage": 1.3,
+      "speed": 1.18,
+      "population": 1.3
+    }
+  },
+  "weapons": {
+    "kite": {
+      "number": 5,
+      "name": "彗尾风筝",
+      "english": "COMET KITE",
+      "description": "菱形纸鸢拖着结绳尾巴直飞，能沿同一条直线穿过两名怪客。",
+      "style": "projectile",
+      "damage": 21,
+      "cooldown": 1.12,
+      "speed": 425,
+      "pierce": 2
+    },
+    "popcornCup": {
+      "number": 6,
+      "name": "爆米花礼筒",
+      "english": "KERNEL POP",
+      "description": "红白纸筒落地翻开，爆开的玉米花覆盖落点四周，适合迎接成群的追兵。",
+      "style": "blast",
+      "damage": 27,
+      "cooldown": 1.65,
+      "radius": 75,
+      "speed": 275,
+      "color": "#f2c45e"
+    },
+    "crescent": {
+      "number": 7,
+      "name": "月牙飞环",
+      "english": "LUNAR LOOP",
+      "description": "弯月飞出后追着主人折返。横移改变回程线路，可以让月牙再次掠过同一名怪客。",
+      "style": "return",
+      "damage": 18,
+      "cooldown": 1.48,
+      "reach": 155,
+      "speed": 330
+    },
+    "chime": {
+      "number": 8,
+      "name": "星桥风铃",
+      "english": "STAR CHIMES",
+      "description": "一颗星铃响起，铃音便在靠近的怪客之间传递。四个目标挤在一起时最热闹。",
+      "style": "chain",
+      "damage": 16,
+      "cooldown": 1.78,
+      "targets": 4,
+      "jump": 96,
+      "color": "#86bbab"
+    },
+    "duck": {
+      "number": 9,
+      "name": "小鸭巡游",
+      "english": "DUCK PARADE",
+      "description": "三只发条鸭绕着鞋尖巡游，用紧密的内圈挡住贴身的怪客。",
+      "style": "orbit",
+      "damage": 14,
+      "cooldown": 0.6,
+      "count": 3,
+      "radius": 58,
+      "rate": 2.4
+    },
+    "drum": {
+      "number": 10,
+      "name": "开场大鼓",
+      "english": "OPENING BEAT",
+      "description": "鼓槌一落，整面鼓皮向四周推开一道声浪，给被包围的领队腾出空间。",
+      "style": "nova",
+      "damage": 28,
+      "cooldown": 2.65,
+      "radius": 128,
+      "color": "#de825c"
+    },
+    "pinwheel": {
+      "number": 11,
+      "name": "薄荷风车",
+      "english": "MINT SPINNER",
+      "description": "薄荷色风叶成对飞出，两束稍稍分开的轨迹能扫到并排靠近的怪客。",
+      "style": "projectile",
+      "damage": 11,
+      "cooldown": 0.68,
+      "count": 2,
+      "spread": 0.18,
+      "speed": 380
+    },
+    "bottle": {
+      "number": 12,
+      "name": "玻璃汽水",
+      "english": "SODA FIZZ",
+      "description": "汽水瓶飞得快，落地冒出一团紧凑的气泡，适合连续照顾队首的怪客。",
+      "style": "blast",
+      "damage": 23,
+      "cooldown": 1.35,
+      "radius": 52,
+      "speed": 320,
+      "color": "#80bfac"
+    },
+    "horseshoe": {
+      "number": 13,
+      "name": "幸运马蹄",
+      "english": "LUCKY SHOE",
+      "description": "沉甸甸的马蹄铁沿较长的路线飞去又折回，两段路上都能穿过整列怪客。",
+      "style": "return",
+      "damage": 24,
+      "cooldown": 1.88,
+      "reach": 195,
+      "speed": 310
+    },
+    "plugs": {
+      "number": 14,
+      "name": "双极插头",
+      "english": "DOUBLE PLUG",
+      "description": "红蓝接头点亮第一名怪客，再把火花牵向远处的同伴。两头之间能跨过较大的空隙。",
+      "style": "chain",
+      "damage": 27,
+      "cooldown": 1.55,
+      "targets": 2,
+      "jump": 160,
+      "color": "#f5ca65"
+    },
+    "lantern": {
+      "number": 15,
+      "name": "走马宫灯",
+      "english": "LANTERN WALTZ",
+      "description": "一盏六角宫灯在外圈缓行，趁怪客还没贴身便迎面撞上去。",
+      "style": "orbit",
+      "damage": 22,
+      "cooldown": 0.72,
+      "count": 1,
+      "radius": 94,
+      "rate": 2.1
+    },
+    "accordion": {
+      "number": 16,
+      "name": "手风琴风箱",
+      "english": "SQUEEZE BOX",
+      "description": "每次拉开琴箱，褶皱里的和弦都会涌向身边。短冷却适合一路走一路弹。",
+      "style": "nova",
+      "damage": 17,
+      "cooldown": 1.65,
+      "radius": 95,
+      "color": "#a2a7ca"
+    },
+    "ticketRoll": {
+      "number": 17,
+      "name": "连号票卷",
+      "english": "TICKET STRIP",
+      "description": "连号票展开成一条直线，初始就能连续打中三个排队入园的目标。",
+      "style": "projectile",
+      "damage": 13,
+      "cooldown": 0.79,
+      "pierce": 3,
+      "speed": 395
+    },
+    "apple": {
+      "number": 18,
+      "name": "糖衣苹果",
+      "english": "CANDY APPLE",
+      "description": "厚糖壳砸中地面便碎成一圈红晶。单次伤害高，瞄准挤在一起的慢速怪客更合算。",
+      "style": "blast",
+      "damage": 40,
+      "cooldown": 2.3,
+      "radius": 64,
+      "speed": 255,
+      "color": "#e57869"
+    },
+    "hat": {
+      "number": 19,
+      "name": "回场礼帽",
+      "english": "ENCORE HAT",
+      "description": "压低帽檐甩出一小段距离就回手，适合在狭窄的路口反复穿梭。",
+      "style": "return",
+      "damage": 15,
+      "cooldown": 1.05,
+      "reach": 105,
+      "speed": 350
+    },
+    "baton": {
+      "number": 20,
+      "name": "领队指挥棒",
+      "english": "MAESTRO",
+      "description": "指挥棒把重拍交给最近的怪客，再将节拍传过两站，替散开的队伍重新点名。",
+      "style": "chain",
+      "damage": 20,
+      "cooldown": 1.95,
+      "targets": 3,
+      "jump": 145,
+      "color": "#ebaa85"
+    },
+    "mirror": {
+      "number": 21,
+      "name": "菱花镜阵",
+      "english": "PRISM GUARD",
+      "description": "两面菱镜沿反方向巡回，在中距离留下相对的两道反光。",
+      "style": "orbit",
+      "damage": 16,
+      "cooldown": 0.5,
+      "count": 2,
+      "radius": 81,
+      "rate": -3.3
+    },
+    "megaphone": {
+      "number": 22,
+      "name": "巡游喇叭",
+      "english": "PARADE HORN",
+      "description": "铜口喇叭每隔几拍才放声一次，一次长音却能盖住宽阔的巡游道。",
+      "style": "nova",
+      "damage": 32,
+      "cooldown": 3.1,
+      "radius": 162,
+      "color": "#e89d6d"
+    },
+    "shuttle": {
+      "number": 23,
+      "name": "孔雀花毽",
+      "english": "FEATHER FLOCK",
+      "description": "三枚彩色花毽呈扇面散开，左右两翼兼顾斜向接近的敌人。",
+      "style": "projectile",
+      "damage": 10,
+      "cooldown": 1.18,
+      "count": 3,
+      "spread": 0.22,
+      "speed": 345
+    },
+    "gift": {
+      "number": 24,
+      "name": "弹簧礼盒",
+      "english": "JACK IN A BOX",
+      "description": "礼盒慢悠悠地落下，藏在盒底的弹簧一松，把彩纸送到很远的地方。",
+      "style": "blast",
+      "damage": 35,
+      "cooldown": 2.55,
+      "radius": 106,
+      "speed": 215,
+      "color": "#b39acb"
+    },
+    "crook": {
+      "number": 25,
+      "name": "牧羊弯杖",
+      "english": "SHEPHERD’S CROOK",
+      "description": "弯杖在半空稍作盘旋便回到手边。放慢脚步，可以让两段轨迹沿原路重叠。",
+      "style": "return",
+      "damage": 20,
+      "cooldown": 1.65,
+      "reach": 132,
+      "speed": 260
+    },
+    "bulbs": {
+      "number": 26,
+      "name": "串灯流光",
+      "english": "FAIRY LIGHTS",
+      "description": "彩灯按次序点亮，一串最多照到六名怪客。间距太远，灯串就会提前熄灭。",
+      "style": "chain",
+      "damage": 11,
+      "cooldown": 2.15,
+      "targets": 6,
+      "jump": 82,
+      "color": "#f5d074"
+    },
+    "carousel": {
+      "number": 27,
+      "name": "木马卫队",
+      "english": "HOBBY HORSE",
+      "description": "两匹木马沿宽阔的外圈追逐，替骑手拦住从左右两侧切入的怪客。",
+      "style": "orbit",
+      "damage": 19,
+      "cooldown": 0.65,
+      "count": 2,
+      "radius": 104,
+      "rate": 2.85
+    },
+    "fan": {
+      "number": 28,
+      "name": "彩绸折扇",
+      "english": "SILK FAN",
+      "description": "扇骨齐开，清风绕身拍出一整圈，把想要近身的怪客推离扇面。",
+      "style": "nova",
+      "damage": 20,
+      "cooldown": 1.95,
+      "radius": 122,
+      "color": "#8bbcb5"
+    },
+    "glider": {
+      "number": 29,
+      "name": "纸燕飞笺",
+      "english": "PAPER SWALLOW",
+      "description": "折起的燕翼借风急掠，飞行速度很高，适合点住直线赶来的单个目标。",
+      "style": "projectile",
+      "damage": 24,
+      "cooldown": 1.14,
+      "speed": 525,
+      "pierce": 1
+    },
+    "tea": {
+      "number": 30,
+      "name": "星纹茶杯",
+      "english": "TEACUP TOSS",
+      "description": "成对的茶杯向左右抛出，两个小范围落点能照顾分头靠近的怪客。",
+      "style": "blast",
+      "damage": 24,
+      "cooldown": 1.9,
+      "count": 2,
+      "spread": 0.34,
+      "radius": 46,
+      "speed": 240,
+      "color": "#95b2c4"
+    },
+    "ribbon": {
+      "number": 31,
+      "name": "彩带飞梭",
+      "english": "RIBBON REEL",
+      "description": "飞梭牵着彩带迅速越过人群，走出远弧再回身接住，能拉出更长的返程线。",
+      "style": "return",
+      "damage": 16,
+      "cooldown": 1.42,
+      "reach": 235,
+      "speed": 440
+    },
+    "fork": {
+      "number": 32,
+      "name": "共鸣音叉",
+      "english": "TUNING FORK",
+      "description": "两齿交替震动，在近邻之间来回传声。每次连接两个目标，很快便可再次起音。",
+      "style": "chain",
+      "damage": 13,
+      "cooldown": 0.98,
+      "targets": 2,
+      "jump": 102,
+      "color": "#98b5d2"
+    },
+    "bell": {
+      "number": 33,
+      "name": "铜铃卫星",
+      "english": "BRASS BELLS",
+      "description": "三枚小铜铃飞快地跟着主人转弯，用密集的小碰撞守住中圈。",
+      "style": "orbit",
+      "damage": 11,
+      "cooldown": 0.38,
+      "count": 3,
+      "radius": 73,
+      "rate": 3.65
+    },
+    "umbrella": {
+      "number": 34,
+      "name": "花伞开屏",
+      "english": "BLOOM PARASOL",
+      "description": "伞面啪地撑开，花瓣纹样随环形冲击扩散，在贴身与外圈之间留出一片空地。",
+      "style": "nova",
+      "damage": 25,
+      "cooldown": 2.2,
+      "radius": 142,
+      "color": "#e9a7ac"
+    },
+    "cards": {
+      "number": 1,
+      "description": "红心王牌自动飞向最近的怪客。升到三级和五级时，各增加一张斜飞的副牌。",
+      "name": "飞旋扑克牌",
+      "english": "FLYING ACE",
+      "cooldown": 0.85,
+      "damage": 19,
+      "style": "projectile"
+    },
+    "orbit": {
+      "number": 2,
+      "description": "一对筹码绕身旋转，靠接触造成伤害。升级会增加环绕数量，最多五枚。",
+      "name": "环绕筹码",
+      "english": "ORBIT CHIPS",
+      "cooldown": 0.48,
+      "damage": 15,
+      "style": "orbit"
+    },
+    "dice": {
+      "number": 3,
+      "description": "沉重的骰子沿弧线抛向怪客，落地后在一小片区域内迸开。",
+      "name": "跳跳爆骰",
+      "english": "LOADED DICE",
+      "cooldown": 2,
+      "damage": 31,
+      "style": "blast"
+    },
+    "nova": {
+      "number": 4,
+      "description": "金色礼花以自己为中心散开，一次击中范围内的所有怪客。",
+      "name": "星芒礼花",
+      "english": "STAR BURST",
+      "cooldown": 2.45,
+      "damage": 23,
+      "style": "nova"
+    }
+  },
+  "enemies": {
+    "die": {
+      "displayName": "方骰跟班",
+      "english": "DICE DRIFTER",
+      "description": "踩着皮鞋的六面骰。它笔直朝你靠近，常和跑得更快的筹码挤在同一条窄道上。",
+      "hp": 30,
+      "speed": 36,
+      "damage": 9,
+      "radius": 14,
+      "skin": "die"
+    },
+    "chip": {
+      "displayName": "筹码跑腿",
+      "english": "CHIP RUNNER",
+      "description": "穿着绿外套的圆筹码，脚步快、身板薄。绕圈时留意从队伍侧面抄近道的那一枚。",
+      "hp": 21,
+      "speed": 48,
+      "damage": 7,
+      "radius": 13,
+      "skin": "chip"
+    },
+    "domino": {
+      "displayName": "牌九门卫",
+      "english": "DOMINO GUARD",
+      "description": "黑白牌九迈着沉重的步子守住路口。它是普通怪客里最耐打的一位，碰撞伤害也最高。",
+      "hp": 42,
+      "speed": 32,
+      "damage": 12,
+      "radius": 15,
+      "skin": "domino"
+    },
+    "card": {
+      "displayName": "纸牌快客",
+      "english": "CARD COURIER",
+      "description": "薄薄的牌身穿梭在队伍间。它是广场上跑得最快的小怪，直线后撤时尤其容易被追上。",
+      "hp": 26,
+      "speed": 52,
+      "damage": 8,
+      "radius": 13,
+      "skin": "card"
+    },
+    "roulette": {
+      "english": "ROULETTE RIOT",
+      "description": "长出手脚的轮盘会在蓄力后沿八个方向抛出星弹。转动的空隙足够侧身穿过。",
+      "hp": 270,
+      "speed": 37,
+      "damage": 18,
+      "radius": 35,
+      "name": "旋风轮盘",
+      "relic": "黄铜轴承",
+      "buff": "power",
+      "skin": "roulette",
+      "pattern": "wheel",
+      "attack": "八向抛珠",
+      "tip": "轮盘停转后向八个方向抛珠。从相邻两颗珠子之间穿过。"
+    },
+    "bossSlot": {
+      "english": "CROWN JACKPOT",
+      "description": "王冠下的机身亮出冲刺预警线，随后沿锁定方向疾驰。等它定下方向，再从侧面闪开。",
+      "hp": 460,
+      "speed": 42,
+      "damage": 21,
+      "radius": 34,
+      "name": "金冠老虎机",
+      "relic": "发条手柄",
+      "buff": "haste",
+      "skin": "bossSlot",
+      "pattern": "charge",
+      "attack": "直线冲撞",
+      "tip": "沿橙色预警线冲锋。看到车道亮起就横向让开。"
+    },
+    "bossTent": {
+      "english": "BIG TOP BRIGADE",
+      "description": "终场的大篷车会在蓄力后发出十二向星弹。远离篷顶再穿过弹幕，缝隙会宽一些。",
+      "hp": 700,
+      "speed": 45,
+      "damage": 24,
+      "radius": 36,
+      "name": "巡游大篷车",
+      "relic": "巡游之心",
+      "buff": "heart",
+      "skin": "bossTent",
+      "pattern": "barrage",
+      "attack": "十二响礼花",
+      "tip": "篷顶向十二个方向齐射礼花。拉开距离，等弹隙变宽再穿行。"
+    },
+    "popcorn": {
+      "name": "爆米花伯爵",
+      "skin": "popcorn",
+      "pattern": "popcorn",
+      "attack": "三连爆米花",
+      "tip": "先标出脚下，再沿你刚才的移动方向连爆两处。横移可躲开整串爆点。",
+      "relic": "余温纸桶",
+      "reward": {
+        "coinHeal": 1
+      },
+      "hp": 265,
+      "speed": 35,
+      "damage": 18,
+      "radius": 31
+    },
+    "claw": {
+      "name": "抓娃娃机长",
+      "skin": "claw",
+      "pattern": "claw",
+      "attack": "十字合爪",
+      "tip": "四只夹爪从标记的四面向内合拢。沿对角线离开交点。",
+      "relic": "弹簧夹爪",
+      "reward": {
+        "magnet": 50
+      },
+      "hp": 290,
+      "speed": 32,
+      "damage": 17,
+      "radius": 32
+    },
+    "teacup": {
+      "name": "碎瓷茶杯",
+      "skin": "teacup",
+      "pattern": "teacup",
+      "attack": "双涡泼茶",
+      "tip": "两列茶滴向左右分流，再弯回中线。看准弧线，从杯侧绕过。",
+      "relic": "骨瓷杯耳",
+      "reward": {
+        "speed": 16,
+        "haste": 0.1
+      },
+      "hp": 245,
+      "speed": 44,
+      "damage": 16,
+      "radius": 30
+    },
+    "duck": {
+      "name": "发条鸭船长",
+      "skin": "duck",
+      "pattern": "duck",
+      "attack": "浮标封航",
+      "tip": "四枚浮标横排封路，亮起后会在水面停留。沿浮标之间的空档穿过。",
+      "relic": "铜哨浮标",
+      "reward": {
+        "grace": 0.35
+      },
+      "hp": 280,
+      "speed": 38,
+      "damage": 18,
+      "radius": 32
+    },
+    "hammer": {
+      "name": "锤钟裁判",
+      "skin": "hammer",
+      "pattern": "hammer",
+      "attack": "重锤鸣钟",
+      "tip": "锤头先砸中脚下的标记，再从落点向外震出一圈声浪。让开落点，迎着声浪冲刺穿过。",
+      "relic": "金漆锤头",
+      "reward": {
+        "dashDamage": 24
+      },
+      "hp": 305,
+      "speed": 30,
+      "damage": 20,
+      "radius": 35
+    },
+    "kite": {
+      "name": "断线纸鸢",
+      "skin": "kite",
+      "pattern": "kite",
+      "attack": "剪尾交叉线",
+      "tip": "两根斜拉的风筝线先后绷紧。先跨过第一根，等第二根闪过再折返。",
+      "relic": "燕尾线轴",
+      "reward": {
+        "dashCut": 0.45
+      },
+      "hp": 240,
+      "speed": 48,
+      "damage": 16,
+      "radius": 29
+    },
+    "conductor": {
+      "name": "连号检票员",
+      "skin": "conductor",
+      "pattern": "conductor",
+      "attack": "三道闸门",
+      "tip": "先剪断两侧票道，再剪中间一道。先走中路，趁两侧熄灯时换道。",
+      "relic": "连号票根",
+      "reward": {
+        "coinXp": 1
+      },
+      "hp": 275,
+      "speed": 36,
+      "damage": 18,
+      "radius": 31
+    },
+    "mirror": {
+      "name": "双生镜匠",
+      "skin": "mirror",
+      "pattern": "mirror",
+      "attack": "镜面对射",
+      "tip": "本体和对面的镜像同时扇射三枚镜片。横向离开两者之间的夹射线。",
+      "relic": "水银镜片",
+      "reward": {
+        "pierce": 1
+      },
+      "hp": 455,
+      "speed": 40,
+      "damage": 20,
+      "radius": 32
+    },
+    "organ": {
+      "name": "手摇风琴师",
+      "skin": "organ",
+      "pattern": "organ",
+      "attack": "漏拍音墙",
+      "tip": "两排音符相继飞来，各少一个音。穿过第一道缺口后，横移到另一侧的缺口。",
+      "relic": "穿孔乐谱",
+      "reward": {
+        "haste": 0.25
+      },
+      "hp": 475,
+      "speed": 33,
+      "damage": 21,
+      "radius": 33
+    },
+    "carousel": {
+      "name": "逆转木马",
+      "skin": "carousel",
+      "pattern": "carousel",
+      "attack": "半圈缰绳",
+      "tip": "一根长缰沿虚线起步，扫过半圈。绕到轴心背后，或撤出绳端。",
+      "relic": "马镫铜环",
+      "reward": {
+        "area": 22,
+        "speed": 10
+      },
+      "hp": 455,
+      "speed": 40,
+      "damage": 22,
+      "radius": 34
+    },
+    "floss": {
+      "name": "棉花糖女巫",
+      "skin": "floss",
+      "pattern": "floss",
+      "attack": "糖丝泥沼",
+      "tip": "在你脚下和前方各结一团糖丝，踏入会减速四成。可用冲刺越过糖团。",
+      "relic": "细砂糖罐",
+      "reward": {
+        "health": 28,
+        "heal": 30
+      },
+      "hp": 430,
+      "speed": 43,
+      "damage": 19,
+      "radius": 31
+    },
+    "bumper": {
+      "name": "红壳碰碰车",
+      "skin": "bumper",
+      "pattern": "bumper",
+      "attack": "折返追撞",
+      "tip": "沿亮起的车道冲撞，停车后重新瞄准你再冲一次。等第二条车道亮起再变向。",
+      "relic": "橡胶护舷",
+      "reward": {
+        "armor": 4
+      },
+      "hp": 510,
+      "speed": 43,
+      "damage": 23,
+      "radius": 33
+    },
+    "yoyo": {
+      "name": "溜溜球双子",
+      "skin": "yoyo",
+      "pattern": "yoyo",
+      "attack": "收线回旋",
+      "tip": "三只溜溜球呈扇形甩出，再沿原路收回。穿过球路后别急着折返。",
+      "relic": "双股棉绳",
+      "reward": {
+        "orbit": 1
+      },
+      "hp": 440,
+      "speed": 46,
+      "damage": 20,
+      "radius": 30
+    },
+    "balloon": {
+      "name": "补丁气球鲸",
+      "skin": "balloon",
+      "pattern": "balloon",
+      "attack": "六瓣裂气球",
+      "tip": "慢速气球飘出后裂成六瓣。先让开大球，再从碎片之间穿过。",
+      "relic": "轻气囊",
+      "reward": {
+        "magnet": 30,
+        "speed": 18
+      },
+      "hp": 495,
+      "speed": 36,
+      "damage": 22,
+      "radius": 35
+    },
+    "train": {
+      "name": "幽灵末班车",
+      "skin": "train",
+      "pattern": "train",
+      "attack": "三节夜车",
+      "tip": "铁轨锁定你脚下的位置，车头和两节车厢沿同一轨道连续驶过。横穿后等末节通过。",
+      "relic": "末班车票",
+      "reward": {
+        "wallet": 10
+      },
+      "hp": 730,
+      "speed": 43,
+      "damage": 24,
+      "radius": 36
+    },
+    "film": {
+      "name": "倒片放映师",
+      "skin": "film",
+      "pattern": "film",
+      "attack": "倒带重映",
+      "tip": "连续三次给你的站位留影，然后按第三、第二、第一张的顺序引爆。沿新路线撤离。",
+      "relic": "倒片曲柄",
+      "reward": {
+        "dashCut": 0.3,
+        "dashDamage": 18
+      },
+      "hp": 670,
+      "speed": 46,
+      "damage": 23,
+      "radius": 33
+    },
+    "tarot": {
+      "name": "红桃占卜师",
+      "skin": "tarot",
+      "pattern": "tarot",
+      "attack": "翻面牌阵",
+      "tip": "九张牌铺成方阵，两组牌交替翻红。第一组翻过后，踩进它们腾出的空位。",
+      "relic": "红桃底牌",
+      "reward": {
+        "extraCard": 1
+      },
+      "hp": 680,
+      "speed": 45,
+      "damage": 23,
+      "radius": 32
+    },
+    "puppet": {
+      "name": "提线剧团长",
+      "skin": "puppet",
+      "pattern": "puppet",
+      "attack": "三角木偶戏",
+      "tip": "三处线轴围住你，收线时各放下一只牌九木偶。趁木偶落地前从两点间突围。",
+      "relic": "木偶十字架",
+      "reward": {
+        "power": 0.22,
+        "coinChance": 0.1
+      },
+      "hp": 705,
+      "speed": 41,
+      "damage": 23,
+      "radius": 35
+    },
+    "clock": {
+      "name": "宵禁钟王",
+      "skin": "clock",
+      "pattern": "clock",
+      "attack": "十二响报时",
+      "tip": "十二枚钟钉围成表盘，先双数、后单数向圆心飞去。趁两拨错开时穿出表盘。",
+      "relic": "镀金擒纵轮",
+      "reward": {
+        "haste": 0.15,
+        "grace": 0.25
+      },
+      "hp": 745,
+      "speed": 39,
+      "damage": 25,
+      "radius": 36
+    },
+    "eclipse": {
+      "name": "月蚀天幕",
+      "skin": "eclipse",
+      "pattern": "eclipse",
+      "attack": "食环交替",
+      "tip": "你身边先亮起一圈月蚀带，圆心暂时安全。外圈熄灭后立刻走出圆心，避开第二闪。",
+      "relic": "银边月相盘",
+      "reward": {
+        "health": 22,
+        "power": 0.24
+      },
+      "hp": 710,
+      "speed": 44,
+      "damage": 24,
+      "radius": 34
+    }
+  },
+  "maps": {
+    "midway": {
+      "name": "嘉年华广场",
+      "width": 2520,
+      "height": 1760,
+      "spawn": [
+        1260,
+        880
+      ],
+      "seed": 7317,
+      "terrain": "meadow",
+      "inhabitants": [
+        "die",
+        "chip",
+        "domino",
+        "card"
+      ],
+      "landmarks": [
+        [
+          "wheel",
+          -319,
+          -82,
+          1.16
+        ],
+        [
+          "tent",
+          328,
+          -108,
+          1.08
+        ],
+        [
+          "ticket",
+          -382,
+          215,
+          1.03
+        ],
+        [
+          "roulette",
+          358,
+          228,
+          1.13
+        ],
+        [
+          "bunting",
+          24,
+          -219,
+          0.96
+        ],
+        [
+          "ticket",
+          33,
+          -312,
+          0.85
+        ],
+        [
+          "tree",
+          -485,
+          -128,
+          1.03
+        ],
+        [
+          "tree",
+          470,
+          -80,
+          0.95
+        ],
+        [
+          "tree",
+          445,
+          268,
+          0.74
+        ],
+        [
+          "tree",
+          -493,
+          224,
+          1.04
+        ],
+        [
+          "tree",
+          -118,
+          349,
+          1.05
+        ],
+        [
+          "tree",
+          134,
+          -286,
+          0.82
+        ],
+        [
+          "fence",
+          -403,
+          -84,
+          0.91
+        ],
+        [
+          "fence",
+          -269,
+          -72,
+          0.72
+        ],
+        [
+          "fence",
+          312,
+          -82,
+          0.9
+        ],
+        [
+          "fence",
+          397,
+          -88,
+          0.87
+        ],
+        [
+          "fence",
+          -447,
+          226,
+          0.68
+        ],
+        [
+          "fence",
+          378,
+          248,
+          0.75
+        ],
+        [
+          "shrub",
+          -210,
+          -106,
+          0.83
+        ],
+        [
+          "shrub",
+          236,
+          -125,
+          0.71
+        ],
+        [
+          "shrub",
+          407,
+          178,
+          0.8
+        ],
+        [
+          "shrub",
+          -314,
+          224,
+          0.67
+        ],
+        [
+          "balloons",
+          -222,
+          -71,
+          0.8
+        ],
+        [
+          "balloons",
+          -319,
+          177,
+          0.78
+        ],
+        [
+          "balloons",
+          238,
+          -105,
+          0.86
+        ],
+        [
+          "lamp",
+          -167,
+          -163,
+          0.88
+        ],
+        [
+          "lamp",
+          219,
+          187,
+          0.91
+        ],
+        [
+          "sign",
+          -235,
+          134,
+          0.83
+        ],
+        [
+          "sign",
+          157,
+          -160,
+          0.84
+        ],
+        [
+          "bunting",
+          -203,
+          296,
+          0.83
+        ],
+        [
+          "shrub",
+          -471,
+          47,
+          0.9
+        ],
+        [
+          "shrub",
+          467,
+          33,
+          1
+        ],
+        [
+          "tent",
+          -859,
+          -386,
+          1.35
+        ],
+        [
+          "wheel",
+          810,
+          460,
+          1.18
+        ],
+        [
+          "ticket",
+          -824,
+          487,
+          1.25
+        ],
+        [
+          "roulette",
+          684,
+          -456,
+          1.6
+        ],
+        [
+          "tent",
+          46,
+          624,
+          1.4
+        ],
+        [
+          "ticket",
+          -407,
+          -586,
+          1.1
+        ],
+        [
+          "pond",
+          -169,
+          225,
+          0.98
+        ],
+        [
+          "popcorn",
+          51,
+          -218,
+          0.91
+        ],
+        [
+          "shrub",
+          -58,
+          -256,
+          0.9
+        ],
+        [
+          "tree",
+          -92,
+          -241,
+          0.79
+        ],
+        [
+          "tree",
+          -142,
+          -258,
+          0.85
+        ],
+        [
+          "shrub",
+          278,
+          247,
+          0.7
+        ],
+        [
+          "shrub",
+          -461,
+          243,
+          1
+        ],
+        [
+          "fence",
+          -89,
+          -210,
+          0.8
+        ],
+        [
+          "balloons",
+          93,
+          -207,
+          0.75
+        ],
+        [
+          "lamp",
+          -266,
+          244,
+          0.74
+        ],
+        [
+          "shrub",
+          405,
+          -153,
+          1.05
+        ]
+      ],
+      "district": "CARNIVAL GROUNDS",
+      "openingEnemies": [
+        [
+          "die",
+          -147,
+          -51
+        ],
+        [
+          "chip",
+          143,
+          -97
+        ],
+        [
+          "domino",
+          209,
+          29
+        ],
+        [
+          "die",
+          -264,
+          64
+        ],
+        [
+          "chip",
+          -96,
+          151
+        ],
+        [
+          "card",
+          19,
+          -155
+        ],
+        [
+          "domino",
+          -313,
+          -4
+        ],
+        [
+          "die",
+          264,
+          143
+        ],
+        [
+          "chip",
+          71,
+          180
+        ],
+        [
+          "card",
+          353,
+          -9
+        ],
+        [
+          "die",
+          -94,
+          -188
+        ]
+      ],
+      "openingCoins": [
+        [
+          -79,
+          37
+        ],
+        [
+          86,
+          -41
+        ],
+        [
+          167,
+          113
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4efdf" />
+    <title>游园图鉴 · Jackpot Survivors</title>
+    <link rel="icon" href="assets/ticket.png" type="image/png" />
+    <link rel="stylesheet" href="atlas.css" />
+  </head>
+  <body>
+    <header class="mast wrap">
+      <a class="brand" href="atlas.html" aria-label="游园图鉴首页">
+        <canvas id="brand-mark" width="150" height="120" aria-hidden="true"></canvas>
+        <span>JACKPOT<small>SURVIVORS</small></span>
+      </a>
+      <span class="mast-divider"></span><span class="mast-title">游园幸存者</span>
+      <a class="game-link" href="index.html" id="enter-game"><span aria-hidden="true">▸</span> 进入游戏</a>
+    </header>
+    <main class="wrap">
+      <section class="cover" aria-labelledby="title">
+        <div class="cover-copy">
+          <div class="cover-kicker" lang="en"><i></i> THE MIDWAY ARCHIVE</div>
+          <h1 id="title">游园图鉴</h1>
+          <p>查阅武器招式、怪客行踪与嘉年华的珍藏。</p>
+          <button id="show-new" class="new-link">浏览新增武器 <span aria-hidden="true">↘</span></button>
+        </div>
+        <canvas id="cover-art" width="1200" height="570" aria-hidden="true"></canvas>
+      </section>
+      <section class="collection" id="collection" aria-labelledby="collection-title">
+        <div class="index-head">
+          <div class="index-title">
+            <small lang="en">COLLECTION INDEX</small>
+            <h2 id="collection-title">馆藏目录 <span id="visible-total"></span></h2>
+          </div>
+          <label class="search"
+            ><i aria-hidden="true"></i
+            ><input
+              type="search"
+              id="query"
+              placeholder="搜索名称、招式或编号"
+              aria-label="搜索名称、招式或编号"
+          /></label>
+        </div>
+        <div class="toolbar">
+          <nav class="tabs" id="tabs" aria-label="馆藏分类"></nav>
+          <div class="filters" id="facets" hidden>
+            <label
+              ><span class="sr">武器机制</span
+              ><select id="mechanic">
+                <option value="">全部机制</option>
+              </select></label
+            >
+            <label class="new-only"><input type="checkbox" id="new-only" /> 本次新增</label>
+          </div>
+        </div>
+        <p class="sr" role="status" id="result-count"></p>
+        <div class="grid" id="entries"></div>
+        <div class="empty" id="empty" hidden>
+          <h3>没有找到藏品</h3>
+          <p>试试其他关键词，或清除当前筛选。</p>
+          <button id="clear">清除筛选</button>
+        </div>
+      </section>
+      <footer><span>✦ &nbsp; JACKPOT SURVIVORS</span><a href="#top" id="to-top">回到顶部 ↑</a></footer>
+    </main>
+    <dialog id="record" aria-labelledby="record-title">
+      <button id="close-record" class="close" aria-label="关闭详情">×</button>
+      <div id="record-body"></div>
+      <div class="paging">
+        <button id="previous">← 上一件</button><span id="position"></span><button id="next">下一件 →</button>
+      </div>
+    </dialog>
+    <script src="data/catalog.js"></script>
+    <script src="src/progression.js"></script>
+    <script src="data/tokens.js"></script>
+    <script src="src/art.js"></script>
+    <script src="src/weapon-art.js"></script>
+    <script src="src/scenery.js"></script>
+    <script src="src/boss-art.js"></script>
+    <script src="src/boss-loot.js"></script>
+    <script src="src/atlas-records.js"></script>
+    <script src="src/atlas-art.js"></script>
+    <script src="src/atlas.js"></script>
+  </body>
+</html>
