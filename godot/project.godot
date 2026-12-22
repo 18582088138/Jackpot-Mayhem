@@ -1,7 +1,7 @@
 ; Carnival Grounds map and encounter workbench
 config_version=5
 [application]
-config/name="Jackpot Survivors — Midway Workbench"
+config/name="Jackpot Mayhem — Midway Workbench"
 run/main_scene="res://Midway.tscn"
 [display]
 window/size/viewport_width=1000

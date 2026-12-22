@@ -20,7 +20,7 @@ if __name__ == "__main__":
     runtime = RuntimeFiles()
     for entry in ("index.html", "atlas.html"):
         runtime.feed((ROOT / entry).read_text(encoding="utf-8"))
-    archive = ROOT / "release/Jackpot-Survivors-web.zip"
+    archive = ROOT / "release/Jackpot-Mayhem-web.zip"
     archive.parent.mkdir(exist_ok=True)
     with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=9) as package:
         for name in sorted(runtime.paths):

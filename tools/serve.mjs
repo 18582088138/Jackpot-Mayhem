@@ -33,4 +33,4 @@ const server = http.createServer(async (req, res) => {
     res.end('Not found');
   }
 });
-server.listen(port, '127.0.0.1', () => console.log('Jackpot Survivors  http://127.0.0.1:' + port));
+server.listen(port, '127.0.0.1', () => console.log('Jackpot Mayhem  http://127.0.0.1:' + port));
