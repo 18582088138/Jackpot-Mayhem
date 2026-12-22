@@ -7,6 +7,9 @@ import { verifyBosses } from './verify-bosses.mjs';
 import { verifyWeapons, verifyAtlas, verifyProgression } from './verify-atlas.mjs';
 import { verifyAudio } from './verify-audio.mjs';
 import { verifyCombat } from './verify-combat.mjs';
+import { verifyLuckySeven } from './verify-lucky-seven.mjs';
+import { installGameClock } from './verify-clock.mjs';
+import { verifyDirectSpin } from './verify-spin.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.TEST_PORT || 5187);
@@ -29,41 +32,41 @@ try {
     process.env.CHROME_PATH ||
     (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined);
   browser = await chromium.launch({ headless: true, executablePath });
+  if (!process.argv.includes('--story')) await verifyTestCourses(browser);
+  await verifyLuckySeven(browser, port);
+} finally {
+  await browser?.close();
+  server.kill();
+}
+
+async function verifyTestCourses(browser) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    let frames = [],
-      now = 0,
-      seed = 777;
-    Math.random = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    window.requestAnimationFrame = (callback) => {
-      frames.push(callback);
-      return frames.length;
-    };
-    window.advance = (count = 1, ms = 100) => {
-      for (let i = 0; i < count; i++) {
-        now += ms;
-        const due = frames;
-        frames = [];
-        due.forEach((fn) => fn(now));
-      }
-    };
-    localStorage.setItem('jackpot.sound', 'off');
-  });
+  await page.addInitScript(installGameClock);
   await page.goto('http://127.0.0.1:' + port + '/?renderer=canvas');
-  await page.waitForFunction(() => window.Game?.state);
+  assert.ok(await page.getByRole('heading', { name: '头奖狂潮' }).isVisible());
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('b');
+  assert.equal(await page.evaluate(() => Game.state), undefined);
+  await page.getByRole('button', { name: '玩法指南' }).click();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#title-screen').isVisible());
+  await page.locator('#choose-stage').click();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#title-screen').isVisible());
+  await page.locator('#choose-stage').click();
+  await page.locator('.stage-ticket').filter({ has: page.locator('[value="midway"]') }).click();
+  await page.locator('#enter-stage').click();
+  assert.equal(await page.evaluate(() => Game.state.stageId), 'midway');
   await page.keyboard.press('ArrowRight');
   await page.evaluate(() => advance(5));
-  await page.keyboard.press('b');
+  await page.keyboard.press('p');
   const pausedAt = await page.evaluate(() => Game.state.time);
   await page.evaluate(() => advance(20));
   assert.equal(await page.evaluate(() => Game.state.time), pausedAt);
-  assert.ok(await page.locator('[data-act="draw"]').isDisabled());
   await page.keyboard.press('Escape');
+  await verifyDirectSpin(page, 5, 5);
   // A seeded player uses ordinary movement, dash and earned coins throughout the run.
   const outcome = await page.evaluate(() => {
     Game.reset();
@@ -116,11 +119,7 @@ try {
       }
       Game.held.x = dx;
       Game.held.y = dy;
-      if (s.coins >= 5) {
-        Game.pause('bag');
-        Game.drawPrize();
-        Game.resume();
-      }
+      if (s.coins >= 5) Game.spin();
       advance();
     }
     const s = Game.state;
@@ -140,23 +139,38 @@ try {
   assert.equal(outcome.relics, 3);
   assert.ok(outcome.spins > 0 && outcome.level > 1);
   await page.getByRole('button', { name: '再来一局' }).click();
-  assert.equal(await page.evaluate(() => Game.state.phase), 'ready');
+  assert.equal(await page.evaluate(() => Game.state.phase), 'playing');
   await page.evaluate(() => {
     Game.begin();
     for (let i = 0; i < 1600 && Game.state.phase === 'playing'; i++) advance();
   });
   assert.equal(await page.evaluate(() => Game.state.phase), 'over');
   assert.ok(await page.locator('dialog').isVisible());
-  await page.getByRole('button', { name: '再来一局' }).click();
+  await page.keyboard.press('r');
   await verifyBosses(page);
   await verifyWeapons(page);
   await verifyProgression(page);
   await verifyCombat(page, browser);
+  await page.evaluate(() => { Game.reset(); Game.begin(); Game.state.coins = 10; });
+  await page.keyboard.press('v');
+  await page.keyboard.press('t');
+  assert.ok(await page.locator('.prize-pool').evaluate(el => el.open));
+  await page.keyboard.press('b');
+  assert.deepEqual(await page.evaluate(() => [Game.state.phase, Game.state.spins, Game.state.coins]), ['paused', 0, 10]);
+  await page.keyboard.press('v');
+  await page.keyboard.press('p');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.ok(await page.getByRole('heading', { name: '游园手册' }).isVisible());
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('l');
+  assert.ok(await page.locator('#stage-screen').isVisible());
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+  assert.equal(await page.evaluate(() => Game.state.phase), 'playing');
   await verifyAtlas(browser, port);
   await verifyAudio(browser);
   assert.deepEqual(errors, []);
   console.log('Passed pause, coin balance, seeded victory, boss relics, restart and defeat.', outcome);
-} finally {
-  await browser?.close();
-  server.kill();
+  await page.close();
 }

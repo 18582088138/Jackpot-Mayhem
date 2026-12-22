@@ -8,11 +8,10 @@ export async function verifyBosses(page) {
   assert.equal(new Set(ids).size, 23);
   assert.equal(new Set(ids.map((id) => source.enemies[id].relic)).size, ids.length);
   assert.deepEqual(await page.evaluate(() => Game.mode.bosses.map((b) => b.pool)), pools);
-  const latest = ids.filter((id) => source.enemies[id].reward);
-  assert.equal(latest.length, 20);
-  for (const id of latest) {
+  for (const id of ids) {
     const result = await page.evaluate((id) => {
       const s = Game.reset(), p = s.player;
+      const dummy = s.enemies[0];
       const tier = Game.mode.bosses.findIndex((slot) => slot.pool.includes(id));
       s.encounters[tier].type = id;
       s.bossIndex = tier;
@@ -37,15 +36,16 @@ export async function verifyBosses(page) {
       advance(2);
       if (document.getElementById('ride-status').textContent !== '正在迎战' || portrait.dataset.boss !== id)
         throw Error('Active encounter portrait failed: ' + id);
-      const warned = s.hazards.some((h) => h.age < 0) || (id === 'bumper' && e.wind > 0);
+      const warned = s.hazards.some((h) => h.age < 0) || e.wind > 0;
       const safeDuringWarning = p.hp === originalHp;
-      let active = false, summoned = 0, charges = 0, charging = false, slowed = false;
+      let active = false, summoned = 0, charges = 0, charging = false, slowed = false, opening = false;
       for (let frame = 0; frame < 42; frame++) {
         advance();
         if (e.charge > 0 && !charging) charges++;
         charging = e.charge > 0;
         active ||= s.hazards.some((h) => h.age >= 0);
         slowed ||= p.slow;
+        opening ||= BossAttacks.exposed(e);
         summoned = Math.max(summoned, s.enemies.filter((n) => n.type === 'domino' && !n.boss).length);
       }
       // Finish the encounter with the normal projectile hit, then walk onto the pin.
@@ -66,7 +66,9 @@ export async function verifyBosses(page) {
       p.hp = 10;
       const before = { ...p, bonus: { ...p.bonus }, wallet: s.coins };
       advance(2);
-      const reward = Catalog.enemies[id].reward;
+      const reward = Catalog.enemies[id].reward || {
+        roulette: { power: .30 }, bossSlot: { haste: .22 }, bossTent: { health: 35, heal: 60 },
+      }[id];
       if (!document.querySelector('#weapons .relic-pin canvas[data-relic="' + id + '"]'))
         throw Error('Missing collected pin: ' + id);
       const effectApplied = Object.entries(reward).every(([key, value]) => {
@@ -77,11 +79,55 @@ export async function verifyBosses(page) {
         if (key in p.bonus) return p.bonus[key] === before.bonus[key] + value;
         return p[key] === before[key] + value;
       });
-      return { warned, safeDuringWarning, active, charges, summoned, slowed, coins,
+      // Exercise the collected pin through normal combat, coins, dashing and contact damage.
+      // Durable targets around the trigger point let moving and delayed effects land.
+      s.weapons = {};
+      s.shots = []; s.hazards = []; s.fx = []; s.drops = [];
+      p.bonus.orbit = 0;
+      s.bossIndex = s.encounters.length; s.spawnIn = 999;
+      s.enemies = [[82,0],[104,-25],[104,25],[131,0],[78,-44],[78,44]].map(([x,y],i) =>
+        ({ ...dummy, id: -i-1, hp: 9000, maxHp: 9000, speed: 0, x: p.x+x, y: p.y+y }));
+      const durable = s.enemies.slice();
+      const triggers = {
+        hit: ['roulette','hammer','bossSlot','organ','tarot'], kill: ['popcorn','balloon','bossTent','puppet'],
+        coin: ['claw','conductor','train'], dash: ['duck','kite','film'], hurt: ['floss','bumper'],
+      };
+      if (triggers.hit.includes(id) || triggers.kill.includes(id)) {
+        s.weapons = { cards: 1 }; p.haste = 8;
+        if (triggers.kill.includes(id)) for (let i = 0; i < 6; i++)
+          s.enemies.push({ ...dummy, id: -20-i, x: p.x+55, y:p.y+i*2-5, hp: 1, speed: 0 });
+      } else if (triggers.coin.includes(id)) {
+        for (let i = 0; i < 5; i++) s.drops.push({ type:'coin', x:p.x, y:p.y, age:0, phase:0, pull:0 });
+      } else if (triggers.dash.includes(id)) {
+        Game.held.y = -1; Game.dash(); Game.held.y = 0;
+      } else if (triggers.hurt.includes(id)) {
+        p.invul = 0;
+        s.enemies.push({ ...dummy, x:p.x, y:p.y, hp:9000, id:-31, speed:0 });
+      }
+      let alliedOwner;
+      for (let i = 0; i < 110 && !alliedOwner; i++) {
+        advance();
+        alliedOwner = s.hazards.find(h => h.owner.friendly)?.owner;
+      }
+      if (!alliedOwner || alliedOwner.type !== id) throw Error('Relic trigger: ' + id);
+      s.weapons = {}; s.shots = []; s.enemies = durable; p.dash = 0;
+      const priorHp = p.hp;
+      // Separate the hero from existing contact damage; let the pin finish its own cast.
+      p.x -= 185;
+      const health = durable.map(m => m.hp);
+      let pinContact = false;
+      for (let i = 0; i < 42; i++) {
+        advance();
+        pinContact ||= s.fx.some(f => f.kind === 'contact' && f.style === 'relic');
+      }
+      const echoHit = durable.some((m,i) => m.hp < health[i]);
+      if (!echoHit || !pinContact || p.hp !== priorHp) throw Error('Friendly strike or ownership: ' + id);
+      return { warned, safeDuringWarning, opening, active, charges, summoned, slowed, coins,
         kills: s.bossCount, relics: s.relics, effectApplied, desc: BossLoot.describe(Catalog.enemies[id]) };
     }, id);
     const expected = source.enemies[id];
     assert.ok(result.warned && result.safeDuringWarning, 'Warning timing: ' + id);
+    assert.ok(result.opening, 'Recovery window: ' + id);
     if (id === 'bumper') assert.equal(result.charges, 2, id);
     else if (id === 'puppet') assert.equal(result.summoned, 3, id);
     else assert.ok(result.active, 'Active attack: ' + id);
@@ -101,5 +147,5 @@ export async function verifyBosses(page) {
   }
   await page.getByRole('button', { name: '返回游园手册' }).click();
   await page.getByRole('button', { name: '返回广场' }).click();
-  console.log('Passed all 20 new encounters, relic effects and the 23-entry field guide.');
+  console.log('Passed all 23 encounters, recovery windows, unique player relic attacks and the field guide.');
 }

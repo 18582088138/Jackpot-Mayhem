@@ -31,15 +31,17 @@ window.ArchiveArt = (() => {
     if (e.group === 'prop') {
       c.scale(2.5, 2.5);
       Scenery[e.id](c);
+      Art.finishSurface(raw, 2.5);
     } else if (e.skin) {
-      c.scale(3.3, 3.3);
-      Art.drawables[e.skin](c, 1);
+      Art.actor(c, e.group === 'mob' ? Evolution.skin(e.skin, level) : e.skin, 0, 0, 3.3, 1);
     } else if (e.art === 'token') {
       c.drawImage(frame, -160, -160, 320, 320);
+    } else if (e.art === 'storySeven' || e.art === 'chest') {
+      c.drawImage(StoryPrizes.tile(e.art === 'chest' ? 'chest' : 'seven'), -185, -185, 370, 370);
     } else if (e.art === 'relic') {
       c.scale(8, 8);
       BossArt.relic(c, e.id);
-    } else if (e.group === 'weapon' && level > 1) {
+    } else if (e.group === 'weapon') {
       c.drawImage(Art.symbolTile(e.id, level), -240, -240, 480, 480);
     } else {
       Art.symbol(c, e.art || e.id, 0, 0, 6);

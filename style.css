@@ -256,7 +256,7 @@ i[data-icon] svg {
   touch-action: none;
   border: 2px solid #171c1e;
   border-radius: 7px;
-  background: #a9bf83;
+  background: #2b4046;
   outline: 0;
   user-select: none;
 }
@@ -266,7 +266,6 @@ i[data-icon] svg {
   width: 100%;
   height: 100%;
   display: block;
-  image-rendering: pixelated;
   pointer-events: none;
 }
 #gpu {
@@ -427,8 +426,24 @@ i[data-icon] svg {
   border-radius: 3px;
 }
 .health-track {
+  position: relative;
   height: 9px;
   margin: 5px 0;
+}
+#temp-hp-track {
+  position: absolute;
+  inset: 0;
+}
+#temp-hp-fill {
+  display: block;
+  height: 100%;
+  background: var(--temp-hp-color);
+  box-shadow: inset 0 2px #ffffff65;
+}
+#temp-hp-label {
+  margin: -1px 0 5px;
+  font: 700 11px/1.25 'Microsoft YaHei', sans-serif;
+  color: var(--temp-hp-color);
 }
 .health-track b,
 .xp-track b,
@@ -1064,7 +1079,6 @@ dialog p {
 }
 .boss-portrait {
   width: 100%;
-  image-rendering: pixelated;
 }
 .boss-roster h3 {
   margin: 0;
@@ -1406,7 +1420,6 @@ dialog p {
   border: 1px solid #887952;
   border-radius: 5px;
   background: repeating-linear-gradient(-38deg, #cab784 0 8px, #d9c895 8px 16px);
-  image-rendering: pixelated;
 }
 .ride-info {
   flex: 1;
@@ -1490,6 +1503,24 @@ dialog p {
 }
 .relic-pin canvas {width: 19px; height: 19px}
 dialog .relic-pin {background: #e6d4a9; border-color: #c0a77a; color: #665239}
+.prize-evolution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+.prize-evolution figure { margin: 0; text-align: center; }
+.prize-evolution canvas { display: block; width: 62px; height: 62px; margin: auto; }
+.prize-evolution figcaption { font-size: 12px; font-weight: 700; }
+.prize-evolution > span { color: #a56d39; font-size: 24px; }
+@media (prefers-reduced-motion: no-preference) {
+  .prize-evolution figure:last-child canvas { animation: reveal-form .45s ease-out; }
+  @keyframes reveal-form {
+    from { opacity: .35; transform: translateY(5px) scale(.8); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
 .prize-text {
   border-block: 1px dashed #b8a47d;
   padding: 9px 0;
@@ -1684,9 +1715,6 @@ footer {
   .wave-pill b {
     font-size: 11px;
   }
-}
-#gpu {
-  image-rendering: auto;
 }
 .board #viewport:focus-visible {
   outline: 1px solid #d1bd82;

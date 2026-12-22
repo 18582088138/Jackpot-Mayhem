@@ -1,11 +1,39 @@
 'use strict';
 (() => {
-  const { path, line, oval, box, star, local, label, ink, cream, gold, red, blue } = Art;
+  const { line, star, local, label, ink, cream, gold, red, blue, enamel, brass } = Art;
   const teal = '#599c93',
     mint = '#a9d3b6',
     rose = '#ec9995',
     purple = '#9683ac',
     wood = '#b88355';
+  // These inks describe the surfaces of the toys. Brass has a narrow reflected band;
+  // paper, silk and lacquer carry a broader light-to-shadow transition.
+  const inks = new Map([
+    [gold, ['#ffecac', '#e8aa51', '#845164']],
+    [cream, ['#fff5ce', '#e9caa9', '#a4838a']],
+    [red, ['#fa906e', '#c94e53', '#6b2f4e']],
+    [teal, ['#a7e6ca', '#4d9f94', '#28485e']],
+    [mint, ['#e1f1bd', '#8ac4aa', '#487281']],
+    [blue, ['#a9d7d5', '#6489a3', '#3b4663']],
+    [wood, ['#f0bc82', '#b77950', '#694752']],
+    [purple, ['#dbbbdf', '#96779e', '#504665']],
+    [rose, ['#ffd1b8', '#e39494', '#99596f']],
+  ]);
+  function pigment(c, color, x, y, w, h) {
+    if (color === gold) return brass(c, x, y, w, h);
+    const stops = inks.get(color);
+    return stops
+      ? enamel(c, x, y, x + w, y + h, [
+          [0, stops[0]],
+          [0.45, stops[1]],
+          [1, stops[2]],
+        ])
+      : color;
+  }
+  const path = (c, d, f, ...stroke) => Art.path(c, d, pigment(c, f, -19, -22, 38, 42), ...stroke);
+  const oval = (c, x, y, rx, ry, f, ...stroke) =>
+    Art.oval(c, x, y, rx, ry, pigment(c, f, x - rx, y - ry, rx * 2, ry * 2), ...stroke);
+  const box = (c, x, y, w, h, r, f, ...stroke) => Art.box(c, x, y, w, h, r, pigment(c, f, x, y, w, h), ...stroke);
   function stick(c, d, fill = wood, w = 4) {
     line(c, d, ink, w + 2.5);
     line(c, d, fill, w);
@@ -14,140 +42,103 @@
     oval(c, x, y, r, r, gold, ink, 1);
     oval(c, x - r * 0.25, y - r * 0.32, r * 0.32, r * 0.27, cream, null);
   }
-  // Attachment sockets follow the silhouette of each illustration in its local coordinates.
-  const sockets = {
-    cards: ['wing', -10, 9, -1.9],
-    kite: ['ribbon', -5, 13, 3.45],
-    pinwheel: ['vane', 0, -4, 0.4],
-    ticketRoll: ['ribbon', 6, 15, 2.2],
-    shuttle: ['wing', -1, 7, -0.65],
-    glider: ['wing', -4, 3, -1.65],
-    dice: ['gear', 12, 9, 1.2],
-    popcornCup: ['ribbon', 9, 9, 2.2],
-    bottle: ['ribbon', 5, -15, 1.2],
-    apple: ['leaf', 4, -15, 0.55],
-    gift: ['ribbon', -3, -18, 0.35],
-    tea: ['leaf', 11, 1, 1.3],
-    crescent: ['prism', -13, 11, -2],
-    horseshoe: ['prism', -3, 16, 2.9],
-    hat: ['wing', 8, 4, 0.45],
-    crook: ['leaf', 0, 0, -0.6],
-    ribbon: ['ribbon', 6, 5, 1.3],
-    chime: ['bell', 8, -7, 2.7],
-    plugs: ['prism', 1, 5, -0.2],
-    baton: ['wing', 10, -11, -0.65],
-    bulbs: ['bell', 7, -5, 2.9],
-    fork: ['prism', -4, 9, 1.3],
-    orbit: ['gear', 11, 8, 1.15],
-    duck: ['wing', -6, 7, -1.2],
-    lantern: ['bell', 0, 17, Math.PI],
-    mirror: ['prism', 0, 14, 0.75],
-    carousel: ['wing', -6, 0, -1.15],
-    bell: ['ribbon', 3, -16, 0.25],
-    nova: ['prism', 0, -5, 0],
-    drum: ['vane', 10, 8, 1.45],
-    accordion: ['gear', 12, 8, 1.1],
-    megaphone: ['vane', 3, -7, -0.35],
-    fan: ['ribbon', 0, 21, 2.65],
-    umbrella: ['leaf', 3, -20, 0.82],
-  };
-  const trimNames = {
-    wing: '羽翼',
-    ribbon: '绶带',
-    vane: '风叶',
-    gear: '齿轮',
-    leaf: '叶饰',
-    prism: '晶簇',
-    bell: '铃坠',
-  };
-  const finishes = ['原制', '铜铆修边', '加装', '金箔压纹', '双侧', '珐琅镶嵌'];
-  Art.weaponFinish = (id, level) => {
-    const name = id === 'apple' ? '糖叶' : trimNames[sockets[id]?.[0] ?? 'prism'];
-    return finishes[level - 1] + ([3, 5].includes(level) ? name : '');
-  };
-  function attachment(c, type, fill, bright) {
-    switch (type) {
-      case 'wing':
-        path(c, 'M0 0Q-7 -5 -11 -20Q-3 -15 1 -12L0 -17Q9 -8 0 0Z', fill, ink, 1.4);
-        line(c, 'M-8 -16L0 -2m-3 -6l4 1', bright, 1.1);
-        break;
-      case 'ribbon':
-        path(c, 'M-3 0Q1 -6 -3 -11L-2 -19L4 -16L8 -19Q12 -10 5 -5L3 0Z', fill, ink, 1.3);
-        line(c, 'M1 -2Q7 -8 3 -15', bright, 1.2);
-        break;
-      case 'vane':
-        path(c, 'M-2 0Q-12 -14 4 -21L7 -9L2 0Z', fill, ink, 1.4);
-        path(c, 'M-1 -2L4 -19L6 -9Z', bright, ink, 0.7);
-        break;
-      case 'gear':
-        line(c, 'M0 0l2 -8', ink, 3);
-        star(c, 2, -10, 8, fill, ink, 1.4, 9, 0.77);
-        oval(c, 2, -10, 4, 4, bright, ink, 1.1);
-        oval(c, 2, -10, 1.6, 1.6, ink, null);
-        break;
-      case 'leaf':
-        path(c, 'M0 0Q-12 -5 -5 -20Q9 -15 5 -6Z', fill, ink, 1.4);
-        line(c, 'M0 -2l-4 -15m3 11l-4 -2m4 -2l3 -4', bright, 1.1);
-        break;
-      case 'bell':
-        line(c, 'M0 0v-8', ink, 1.5);
-        oval(c, 0, -16, 2, 2, bright, ink, 1);
-        path(c, 'M-6 -15q1 -3 3 -3q-1 6 2 7q4 1 5 -6l2 3q1 9 -5 10q-6 -1 -7 -11Z', fill, ink, 1.3);
-        break;
-      default:
-        path(c, 'M0 0L-6 -9L-2 -20L6 -12L7 -7Z', fill, ink, 1.4);
-        path(c, 'M-2 -18L0 -1L3 -10Z', bright, ink, 0.8);
-    }
-  }
-  function upgradeArt(c, id, level) {
-    const [type, x, y, angle] = sockets[id] ?? ['prism', 8, -9, 0.3];
-    const enamel = {
-      projectile: blue,
-      blast: red,
-      return: purple,
-      orbit: teal,
-      chain: '#407b87',
-      nova: '#b95362',
-    }[Catalog.weapons[id].style];
-    // Printed bands stay inside the original shape, including holes in rings and handles.
-    c.save();
-    c.globalCompositeOperation = 'source-atop';
-    line(c, 'M-36 13L26 -20', level >= 4 ? '#ffdc808c' : '#fdd3a04a', level >= 4 ? 5 : 2);
-    if (level >= 4) line(c, 'M-36 18L26 -15', '#fff4cba8', 1.4);
-    if (level === 6) {
-      line(c, 'M-28 30L36 -4', enamel + '8c', 7);
-      line(c, 'M-28 26L36 -8', '#ffdf8e', 1.2);
-    }
-    c.restore();
-    local(c, x, y, 1, angle, () => {
-      const fill = level === 6 ? enamel : level >= 4 ? gold : type === 'leaf' ? mint : '#d99977';
-      if (level >= 3) local(c, 0, 0, level >= 5 ? 1 : 0.78, -0.32, () => attachment(c, type, fill, cream));
-      if (level >= 5) local(c, 0, 0, 0.73, 1.03, () => attachment(c, type, level === 6 ? gold : mint, cream));
-      if (level >= 4) oval(c, 0, 0, 5.5, 4.5, gold, ink, 1);
-      rivet(c, 0, 0, level === 2 ? 3.7 : 3.2);
-      if (level === 6) star(c, 0, 0, 4.2, '#a8e0da', ink, 1, 4, 0.5);
-    });
-    if (level === 6) {
-      star(c, -17, -18, 4.2, cream, ink, 0.85);
-      star(c, 18, 11, 3.2, gold, ink, 0.75);
-    }
-  }
+  Art.weaponFinish = (id, level) => Evolution.weapons[id]?.names[level - 1] ?? Catalog.weapons[id]?.name ?? id;
   const tiles = new Map();
   Art.symbolTile = function (id, level = 1) {
     const key = id + ':' + level;
     if (!tiles.has(key)) {
       const tile = document.createElement('canvas');
       tile.width = tile.height = 240;
-      const c = tile.getContext('2d');
+      const c = tile.getContext('2d', { willReadFrequently: true });
       c.translate(120, 120);
       c.scale(3, 3);
-      Art.symbol(c, id, 0, 0);
-      if (level > 1 && Catalog.weapons[id]) upgradeArt(c, id, level);
+      if (level > 1 && Evolution.weapons[id]) EvolutionArt.draw(c, id, level);
+      else Art.symbol(c, id, 0, 0);
+      Art.finishSurface(tile, 2);
       Art.cacheRaster(tiles, key, tile);
     }
     return tiles.get(key);
   };
   Object.assign(Art.symbols, {
+    cards(c) {
+      // Fan of lacquer-backed aces, with a foil border and a faceted heart seal.
+      for (const [x, y, a, col] of [
+        [-8, 1, -0.5, '#387872'],
+        [-2, -1, -0.23, '#a54153'],
+      ])
+        local(c, x, y, 1, a, () => {
+          box(c, -11, -20, 24, 39, 2.5, col, ink, 1.8);
+          box(c, -8.8, -17.8, 19.5, 34.8, 1, null, '#f4c781', 0.85);
+          path(c, 'M1 -15L9 0L1 15L-7 0Z', null, '#f3c688', 0.85);
+          star(c, 1, 0, 6, '#f1c67b', ink, 0.7, 8, 0.42);
+        });
+      local(c, 7, 0, 1, 0.22, () => {
+        box(c, -12, -21, 25, 42, 2.5, cream, ink, 1.9);
+        box(c, -9.7, -18.7, 20.4, 37.3, 1.1, null, '#b19379', 0.7);
+        label(c, 'A', -6.5, -13, 7.2, '#76263e', null, 'Georgia');
+        local(c, 0.5, 0.6, 0.8, 0, () => {
+          path(c, 'M0 10Q-15 0 -10 -7Q-6 -13 0 -6Q6 -14 11 -7Q16 -1 0 10Z', red, ink, 1.3);
+          path(c, 'M-9 -6l5-1 4 4-1 9Z', '#ffac82', null);
+          path(c, 'M1 -3l7-4-2 8-6 7Z', '#9a3551', null);
+        });
+        local(c, 7, 14, 1, Math.PI, () => label(c, 'A', 0, 0, 6.8, '#76263e', null, 'Georgia'));
+        line(c, 'M-7 9l1 5 4 1M7 -10l-1-4-3-1', '#b59672', 0.7);
+      });
+    },
+    orbit(c) {
+      for (const [x, y, a] of [
+        [-7, 10, -0.26],
+        [4, -3, -0.47],
+      ])
+        local(c, x, y, 1, a, () => {
+          oval(c, 1, 4, 21, 16, '#29485b', ink, 1.9);
+          oval(c, 0, 0, 21, 16, teal, ink, 1.7);
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            line(
+              c,
+              'M' + Math.cos(a) * 17.5 + ' ' + Math.sin(a) * 13.4 + 'l' + Math.cos(a) * 2.7 + ' ' + Math.sin(a) * 1.9,
+              i % 3 ? '#f9d79b' : '#ce7968',
+              2.3,
+            );
+          }
+          oval(c, 0, 0, 15.8, 11.9, null, '#e7c388', 0.85);
+          oval(c, 0, 0, 13.8, 10.2, '#294e5e', ink, 1);
+          path(c, 'M-9 1l1-6 5 3 3-5 3 5 5-3-1 7-14 2Z', gold, ink, 0.9);
+          line(c, 'M-6 5l12-1', '#ffd98a', 1.2);
+        });
+    },
+    dice(c) {
+      path(c, 'M-23 -11L0 -24L22 -14L23 10L2 25L-21 15Z', red, ink, 2.2);
+      path(c, 'M-23 -11L0 -24L22 -14L0 -1Z', cream, ink, 1.5);
+      path(c, 'M0 -1l22-13 1 24L2 25Z', '#823449', ink, 1.4);
+      line(c, 'M-18 12l-.5-18 16 8M4 18l14-10 .4-15', '#f7c287', 0.95);
+      for (const [x, y] of [
+        [-8, -12],
+        [0, -13],
+        [9, -15],
+      ])
+        oval(c, x, y, 2.3, 1.45, ink, null);
+      for (const [x, y] of [
+        [6, 1],
+        [16, 5],
+        [8, 12],
+      ])
+        oval(c, x, y, 1.85, 2.5, '#ffe3a5', ink, 0.65, 0.25);
+      local(c, -10, 5, 0.77, 0.18, () => star(c, 0, 0, 8, gold, '#783f43', 1.1, 6, 0.4));
+      line(c, 'M-20 -12l18 -10m6 17 12-7', '#fff0c2', 1.15);
+    },
+    nova(c) {
+      for (let i = 0; i < 5; i++)
+        local(c, 0, 0, 1, (i * Math.PI * 2) / 5, () => {
+          path(c, 'M0 -28L6 -9L12 -4L0 2L-10 -5L-4 -9Z', gold, ink, 1.7);
+          path(c, 'M0 -26L0 -4L5 -9Z', '#a86d46', null);
+          line(c, 'M-2 -13l1 -7', cream, 1);
+        });
+      oval(c, 0, 0, 9, 9, brass(c, -8, -8, 16, 16), ink, 1.2);
+      path(c, 'M0 -6l5 5-1 5-5 2-4-5Z', red, ink, 0.9);
+      path(c, 'M0 -5l-3 5 3 1 3-2Z', '#ffd2a4', null);
+    },
     kite(c) {
       line(c, 'M-5 12Q-12 24 -19 18T-31 23', ink, 1.7);
       path(c, 'M-13 16l7 1-3 6-3-4-4 2Z', gold, ink, 1);
@@ -156,6 +147,8 @@
       path(c, 'M8 -25L4 -8L-17 -10ZM4 -8L25 -8L-5 15Z', teal, ink, 1.2);
       line(c, 'M8 -24L-5 14M-16 -10L24 -8', cream, 1.3);
       star(c, 4, -8, 5.2, gold, ink, 1);
+      line(c, 'M-12 -11l14-9-4 7-7 2m27 1-9 9 1-5 5-4', '#f8cf88', 0.95);
+      path(c, 'M-3 8l4-11 3 2Z', '#ffc187', null);
     },
     popcornCup(c) {
       for (const [x, y, r] of [
@@ -167,7 +160,7 @@
         [17, -12, 8],
         [1, -9, 8],
       ]) {
-        oval(c, x, y, r, r * 0.86, '#fbda88', ink, 1.5);
+        oval(c, x, y, r, r * 0.86, brass(c, x - r, y - r, r * 1.8, r * 2), ink, 1.25);
         line(c, 'M' + (x - 3) + ' ' + y + 'q-1 -4 4 -4', cream, 1.8);
       }
       path(c, 'M-23 -10Q0 -5 23 -10L16 21Q0 28 -16 21Z', cream, ink, 2.3);
@@ -181,6 +174,13 @@
       path(c, 'M17 -25Q-17 -11 -19 9Q-18 20 -7 20Q8 20 23 4Q4 15 -4 4Q-13 -5 17 -25Z', gold, ink, 1.8);
       line(c, 'M4 -17q-22 14 -19 26', cream, 2);
       star(c, -11, 11, 4, teal, ink, 1);
+      line(c, 'M-7 -8q-11 10-6 18m4 5q8 0 17-5', '#925743', 1);
+      for (const [x, y] of [
+        [-16, 6],
+        [-9, 16],
+        [0, 15],
+      ])
+        rivet(c, x, y, 1.15);
       star(c, 17, -7, 5, cream, ink, 1.1);
     },
     chime(c) {
@@ -196,6 +196,8 @@
         local(c, x, y, k, 0.12, () => star(c, 0, 0, 8, gold, ink, 1.7, 5, 0.5));
       }
       line(c, 'M-13 -16q6 -5 11 -4', mint, 2);
+      for (const x of [-11, 0, 11]) oval(c, x, -9.3, 1.5, 1.15, cream, ink, 0.6);
+      path(c, 'M-7 -15l6 -4 7 3-6 4Z', gold, ink, 0.8);
     },
     duck(c) {
       path(
@@ -312,13 +314,16 @@
       path(
         c,
         'M0 -11Q-20 -21 -21 0Q-20 17 -9 21Q-5 23 0 20Q10 26 17 13Q28 -6 14 -13Q7 -17 0 -11Z',
-        red,
+        enamel(c,-16,-15,18,20,[[0,'#ffb77e'],[.22,'#f47754'],[.48,'#ca3651'],[.76,'#963048'],[1,'#552b46']]),
         ink,
         2.3,
       );
       line(c, 'M-15 0q-1 -10 7 -10', cream, 3);
       line(c, 'M7 16q6 -2 9 -11', '#a6453e', 3);
       oval(c, -12, 7, 1.5, 2, rose, null);
+      path(c,'M-18 4q8 9 21 4q9-3 15-11q-3 12-11 16q-15 5-23-3Z','#8e304b66',null);
+      line(c,'M1 -10q6-3 10-2M-8 -21l9 4','#ffdc9d',1.1);
+      for(const [x,y,r] of [[11,3,1.1],[14,0,.8],[-7,13,.7],[2,16,.55]]) oval(c,x,y,r,r,'#ffd08b',null);
     },
     hat(c) {
       local(c, 0, 0, 1, -0.2, () => {

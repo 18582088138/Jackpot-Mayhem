@@ -50,7 +50,7 @@ window.Catalog = {
       "tip": "慢速气球飘出后裂成六瓣。先让开大球，再从碎片之间穿过。"
     },
     "bossSlot": {
-      "attack": "直线冲撞",
+      "attack": "滚轴急刹",
       "buff": "haste",
       "damage": 21.0,
       "description": "王冠下的机身亮出冲刺预警线，随后沿锁定方向疾驰。等它定下方向，再从侧面闪开。",
@@ -62,13 +62,13 @@ window.Catalog = {
       "relic": "发条手柄",
       "skin": "bossSlot",
       "speed": 42.0,
-      "tip": "沿橙色预警线冲锋。看到车道亮起就横向让开。"
+      "tip": "横移避开锁定车道。机身急停后向两侧弹出滚轴，绕到车尾反击。"
     },
     "bossTent": {
-      "attack": "十二响礼花",
+      "attack": "三架连珠礼炮",
       "buff": "heart",
       "damage": 24.0,
-      "description": "终场的大篷车会在蓄力后发出十二向星弹。远离篷顶再穿过弹幕，缝隙会宽一些。",
+      "description": "篷车依次点燃三座礼炮架，焰心短暂炸开，再向五个方向溅射火星。",
       "english": "BIG TOP BRIGADE",
       "hp": 700.0,
       "name": "巡游大篷车",
@@ -77,7 +77,7 @@ window.Catalog = {
       "relic": "巡游之心",
       "skin": "bossTent",
       "speed": 45.0,
-      "tip": "篷顶向十二个方向齐射礼花。拉开距离，等弹隙变宽再穿行。"
+      "tip": "三枚礼炮横排依次炸开，每个落点再射出五颗火星。斜穿爆点之间的空隙。"
     },
     "bumper": {
       "attack": "折返追撞",
@@ -257,7 +257,7 @@ window.Catalog = {
       },
       "skin": "floss",
       "speed": 43.0,
-      "tip": "在你脚下和前方各结一团糖丝，踏入会减速四成。可用冲刺越过糖团。"
+      "tip": "脚下和前方的糖丝会减速四成，糖心稍后爆开。从边缘退出或冲刺穿过。"
     },
     "hammer": {
       "attack": "重锤鸣钟",
@@ -348,13 +348,13 @@ window.Catalog = {
       },
       "skin": "puppet",
       "speed": 41.0,
-      "tip": "三处线轴围住你，收线时各放下一只牌九木偶。趁木偶落地前从两点间突围。"
+      "tip": "三处线轴先放下木偶，随后三边绷紧。趁牵线仍是虚线，从两点间突围。"
     },
     "roulette": {
-      "attack": "八向抛珠",
+      "attack": "错齿抛珠",
       "buff": "power",
       "damage": 18.0,
-      "description": "长出手脚的轮盘会在蓄力后沿八个方向抛出星弹。转动的空隙足够侧身穿过。",
+      "description": "轮盘咬合两次，每次甩出八颗铜珠。第二次转过半个齿位，堵住先前的空档。",
       "english": "ROULETTE RIOT",
       "hp": 270.0,
       "name": "旋风轮盘",
@@ -363,7 +363,7 @@ window.Catalog = {
       "relic": "黄铜轴承",
       "skin": "roulette",
       "speed": 37.0,
-      "tip": "轮盘停转后向八个方向抛珠。从相邻两颗珠子之间穿过。"
+      "tip": "两排八向铜珠相隔半个齿位。穿过第一排后沿圆周换一个空档。"
     },
     "tarot": {
       "attack": "翻面牌阵",

@@ -1,6 +1,6 @@
 'use strict';
 window.Art = (() => {
-  const ink = '#35332d',
+  const ink = '#282537',
     cream = '#fff1c8',
     red = '#d9553d',
     gold = '#f3bd4d',
@@ -108,56 +108,79 @@ window.Art = (() => {
     oval(c, x + side * s, y + 1 * s, 2.6 * s, 4.9 * s, ink, null);
     oval(c, x + side * s - 0.8 * s, y - 1.7 * s, 1.05 * s, 1.35 * s, '#fffcea', null);
   }
+  function enamel(c, x1, y1, x2, y2, stops) {
+    const g = c.createLinearGradient(x1, y1, x2, y2);
+    for (const [at, color] of stops) g.addColorStop(at, color);
+    return g;
+  }
+  function brass(c, x, y, w, h) {
+    return enamel(c, x, y, x + w, y + h, [
+      [0, '#fff2b5'],
+      [0.22, '#efc372'],
+      [0.37, '#aa683d'],
+      [0.52, '#f4ce77'],
+      [0.74, '#b77844'],
+      [1, '#694251'],
+    ]);
+  }
   function hero(c, pose = 0) {
-    const k = Math.sin((pose * Math.PI) / 4);
-    line(c, 'M-14 -20 Q-12 -12 -16 ' + (-5 + k * 3) + ' M14 -20 Q12 -13 17 ' + (-4 - k * 3), ink, 7);
-    shoe(c, -15, -3 + k * 3, -1);
-    shoe(c, 16, -2 - k * 3, 1);
-    line(c, 'M-25 -39 Q-41 -38 -37 -24', ink, 6);
-    glove(c, -38, -21 + k, 0.7, -0.55);
-    line(c, 'M24 -37 Q36 -31 40 -42', ink, 5.5);
-    glove(c, 40, -43 - k, 0.7, 0.54);
-    c.save();
-    c.translate(0, k * 0.8);
-    c.rotate(-0.06);
-    path(
-      c,
-      'M-27 -54 Q-28 -62 -18 -65 L14 -67 Q22 -67 26 -59 L29 -27 Q30 -18 23 -16 L-16 -14 Q-23 -14 -25 -21Z',
-      '#b97c39',
-      ink,
-      3,
-    );
-    path(
-      c,
-      'M-26 -55 Q-25 -62 -17 -64 L15 -65 Q21 -65 22 -56 L24 -25 Q24 -19 18 -18 L-17 -17 Q-22 -17 -23 -25Z',
-      '#fac956',
-      ink,
-      2.7,
-    );
-    path(c, 'M-23 -57 Q-19 -74 0 -75 Q15 -75 20 -62 L20 -56Z', '#d96342', ink, 2.6);
-    path(c, 'M-14 -61 Q-9 -70 1 -70 Q11 -70 14 -61Z', '#883c32', ink, 1.2);
-    label(c, '777', 1, -64, 8, '#ffdf74');
-    oval(c, -18, -58, 1.5, 1.5, cream, null);
-    oval(c, 17, -58, 1.5, 1.5, cream, null);
-    path(c, 'M-21 -53 L17 -55 L20 -37 L-20 -35Z', '#bd833e', ink, 2);
-    path(c, 'M-19 -51 L16 -53 L17 -39 L-18 -37Z', '#fff1bd', ink, 1.3);
-    line(c, 'M-7 -51 L-6 -38 M6 -52 L7 -39', '#b29b6d', 1);
-    eye(c, -12, -45, 0.65, 1);
-    eye(c, 11, -46, 0.65, 1);
-    path(c, 'M-2 -46 Q4 -50 7 -44 Q3 -41 -2 -42Z', '#e9a447', ink, 1.3);
-    path(c, 'M-10 -32 Q0 -26 12 -33 Q9 -21 -1 -22 Q-7 -23 -10 -32Z', '#65392d', ink, 1.8);
-    path(c, 'M-6 -30 Q2 -28 8 -31 L6 -28 Q-1 -26 -5 -28Z', cream, null);
-    oval(c, -16, -31, 3.2, 1.8, '#ed8d51', null);
-    oval(c, 15, -33, 3.2, 1.8, '#ed8d51', null);
-    path(c, 'M-24 -18 L23 -21 L27 -15 L22 -12 L-22 -10 Q-27 -12 -24 -18Z', '#d9533d', ink, 2.4);
-    line(c, 'M-17 -16 L17 -18', '#ffd28a', 1.8);
-    oval(c, 26, -48, 4, 5, '#bda278', ink, 1.7);
-    line(c, 'M27 -49 L33 -63', ink, 4.6);
-    line(c, 'M27 -49 L33 -63', '#eac786', 2);
-    oval(c, 34, -66, 5.5, 6, '#de5544', ink, 2);
-    oval(c, 32, -68, 1.8, 2, '#ffbc8a', null);
-    line(c, 'M-22 -51 L-21 -42 M-20 -26 L-19 -22', '#ffe899', 1.6);
-    c.restore();
+    const step = Math.sin((pose * Math.PI) / 4);
+    const navy = '#22233b',
+      silk = '#bc394a',
+      hem = '#ffbb64',
+      bone = '#fff2ca';
+    // The coat tails and crooked brim break up the rectangular reel cabinet.
+    local(c, -1, -20, 1, step * 0.06, () => {
+      path(c, 'M-16 -20Q-27 -12 -36 3L-26 1L-30 12Q-16 10 -4 -5L9 -9Z', '#632f48', ink, 2.3);
+      path(c, 'M-19 -15Q-26 -5 -31 3L-23 0L-25 6Q-17 2 -11 -8Z', silk, null);
+      line(c, 'M-27 8Q-19 5 -13 -2', hem, 1);
+    });
+    line(c, 'M-9 -18L-12 -7M9 -17L12 -6', navy, 7);
+    shoe(c, -14, -3 + step * 3, -0.8, '#364753');
+    shoe(c, 11, -2 - step * 3, 0.85, '#293b4d');
+    local(c, 0, step * 1.2, 1, -0.055, () => {
+      path(c, 'M-18 -39Q-25 -37 -31 -24L-24 -18L-16 -30M16 -38Q22 -41 29 -37L27 -28L17 -25Z', silk, ink, 2);
+      glove(c, -30, -23, 0.54, -0.5);
+      // Ivory card backs at the right wrist give the ready pose a readable aiming hand.
+      for (let i = 0; i < 3; i++)
+        local(c, 30 + i * 2, -38, 1, (i - 1) * 0.29, () => {
+          box(c, -3.8, -8, 7.6, 12, 1, bone, ink, 0.9);
+          path(c, 'M0 -5l2 3-2 3-2-3Z', silk, null);
+        });
+      glove(c, 27, -28, 0.5, 0.2);
+      path(c, 'M-17 -36L15 -39L23 -13L9 -15L3 -10L-5 -15L-20 -12Z', '#3c4050', ink, 2.2);
+      path(c, 'M-18 -38L-4 -30L-10 -13L-20 -12L-16 -24L-22 -28ZM14 -38L7 -28L11 -15L22 -13L16 -23L21 -29Z', silk, ink, 1.4);
+      line(c, 'M-19 -29l5 5-3 7M17 -29l-4 5 3 6', hem, 1.3);
+      path(c, 'M-5 -31l9-1-2 13-3 3-3-6Z', bone, ink, 1);
+      oval(c, 0, -22, 1.5, 1.4, hem, null);
+      path(c, 'M-23 -61L-16 -67L16 -66L24 -60L25 -43L19 -36L-13 -33L-23 -40Z', brass(c, -20, -65, 41, 35), ink, 2.7);
+      path(c, 'M16 -63l7 5v14l-5 6-3-2Z', '#80504a', ink, 1.2);
+      path(c, 'M-21 -58L15 -60L17 -43L-16 -40L-21 -44Z', navy, ink, 1.5);
+      path(c, 'M-18 -55L13 -57L14 -46L-16 -43Z', '#506a67', '#dcb06a', 1.05);
+      for (const [x, y] of [
+        [-13, -49],
+        [-2, -50],
+        [8, -51],
+      ]) {
+        path(c, 'M' + (x - 3) + ' ' + (y - 3) + 'l7 -.6-.4 5.8-6.3 1Z', '#30283b', null);
+        path(c, 'M' + (x - 2) + ' ' + (y - 2) + 'l5 -.4-2.8 6-1.7 .2 2.2-4.5-2.8 .2Z', '#fff3af', null);
+      }
+      line(c, 'M-18 -58l30 -2M-19 -40l9 1', bone, 1.5);
+      path(c, 'M-7 -38l13-1-5 3-6 .7Z', '#54293d', null);
+      oval(c, 23, -51, 3.6, 4.5, brass(c, 19, -56, 7, 9), ink, 1.3);
+      line(c, 'M24 -52l7-11', navy, 4);
+      line(c, 'M24 -52l7-11', hem, 1.6);
+      oval(c, 32, -66, 4.4, 5, silk, ink, 1.7);
+      oval(c, 31, -68, 1.1, 1.5, bone, null);
+      path(c, 'M-22 -64L-19 -77L-14 -83L10 -81L16 -76L16 -65Z', navy, ink, 2);
+      path(c, 'M-17 -77l3 -4 12 1-4 13-11 1Z', '#455862', null);
+      path(c, 'M-20 -70l35-2 2 6-37 5Z', silk, ink, 1.2);
+      path(c, 'M-32 -61Q-26 -68 -11 -66L9 -68Q19 -73 25 -70Q20 -62 3 -60L-17 -58Z', navy, ink, 2.1);
+      line(c, 'M-28 -62q15 2 27 -1t22 -6', hem, 1.35);
+      path(c, 'M-13 -69Q-25 -78 -21 -91L-17 -88L-16 -95Q-7 -87 -9 -80L-6 -84Q-5 -76 -13 -69Z', silk, ink, 1.4);
+      line(c, 'M-13 -71l-5-17', hem, 1.1);
+      star(c, -11, -69, 3.3, hem, ink, 0.7);
+    });
   }
   function legs(c, k, w = 12, col = '#9c593e') {
     line(
@@ -219,131 +242,135 @@ window.Art = (() => {
   }
   function die(c, p = 0) {
     const k = Math.sin((p * Math.PI) / 4) * 2;
-    legs(c, k, 12);
+    legs(c, k, 12, '#55424b');
     arms(c, 21, -26, k);
-    local(c, 0, -24, 1, -0.13 + k * 0.015, () => {
-      poly(
+    local(c, 0, -25, 1, -0.1 + k * 0.015, () => {
+      path(c, 'M-24 -16L6 -26L23 -18L26 -13L23 12L-5 23L-23 12Z', '#9f424c', ink, 2.9);
+      path(
         c,
-        [
-          [-23, -18],
-          [10, -25],
-          [25, -14],
-          [24, 13],
-          [-7, 23],
-          [-23, 13],
-        ],
-        '#ecdcb1',
+        'M-24 -16L7 -25L24 -15L-5 -5Z',
+        enamel(c, -20, -23, 18, -4, [
+          [0, '#fff2ce'],
+          [0.65, '#e0c09b'],
+          [1, '#a88281'],
+        ]),
         ink,
-        2.8,
+        1.7,
       );
-      poly(
+      path(c, 'M-23 -15L-6 -5L-5 22L-22 12Z', '#cc624e', ink, 1.4);
+      path(
         c,
-        [
-          [-23, -18],
-          [-7, -7],
-          [25, -14],
-          [10, -25],
-        ],
-        '#fbebbd',
+        'M-4 -4L25 -14L23 11L-5 22Z',
+        enamel(c, -7, -10, 24, 17, [
+          [0, '#d95b52'],
+          [0.48, '#bd4657'],
+          [1, '#652d47'],
+        ]),
         ink,
-        2,
-      );
-      poly(
-        c,
-        [
-          [-7, -7],
-          [25, -14],
-          [24, 13],
-          [-7, 23],
-        ],
-        '#c74f3d',
-        ink,
-        2,
-      );
-      poly(
-        c,
-        [
-          [-23, -18],
-          [-7, -7],
-          [-7, 23],
-          [-23, 13],
-        ],
-        '#ec7754',
-        ink,
-        2,
+        1.6,
       );
       for (const [x, y] of [
-        [0, -18],
-        [12, -17],
-        [-10, -16],
+        [-12, -16],
+        [0, -15],
+        [9, -19],
       ])
-        oval(c, x, y, 2.8, 1.55, '#8b5a42', null);
-      for (const [x, y] of [
-        [-18, -6],
-        [-13, 11],
-      ])
-        oval(c, x, y, 1.8, 2.8, '#ffe3a2', null);
-      eye(c, 1, 1, 0.65, -1);
-      eye(c, 16, -3, 0.65, -1);
-      line(c, 'M-3 -6 L5 -3 M12 -6 L20 -10', ink, 2.1);
-      path(c, 'M4 10 Q11 13 17 5 Q14 15 8 15Z', '#71392c', ink, 1.2);
-      line(c, 'M-20 -16 L-8 -8', '#ffe5b1', 1.5);
+        oval(c, x, y, 3, 1.55, '#714958', null);
+      path(c, 'M-3 -3L23 -11L20 -1L14 0L12 5L7 4L0 9Z', '#362436', ink, 1.3);
+      path(c, 'M0 0l8 1-2 4-5 1ZM14 -3l7-5-2 6-5 3Z', '#ffc985', null);
+      path(c, 'M2 12l5 .2 2 -3 2 1 4-4 6 -2-5 7-9 5Z', '#3b253c', null);
+      line(c, 'M-19 -12l5 4-2 5 4 3-2 6M14 -19l-3 3 2 1-4 2', '#70404e', 1.05);
+      oval(c, -16, 6, 1.8, 2.9, '#f7c893', null);
+      line(c, 'M-22 -16l8-2m14 13 14-5', '#ffdaa0', 1.2);
     });
   }
   function chip(c, p = 0) {
     const k = Math.sin((p * Math.PI) / 4) * 2;
-    legs(c, k, 10, '#41695e');
-    arms(c, 19, -24, k);
-    local(c, 0, -25, 1, 0.18 + k * 0.025, () => {
-      oval(c, 4, 1, 21, 22, '#436b61', ink, 2.7);
-      oval(c, 0, 0, 21, 22, '#699b85', ink, 2.4);
-      for (let i = 0; i < 8; i++) {
-        c.save();
-        c.rotate((i * Math.PI) / 4);
-        path(c, 'M-3 -21 L3 -21 L2 -16 L-2 -16Z', '#f4de9f', null);
-        c.restore();
-      }
-      oval(c, 0, 0, 15, 16, '#8ab49a', ink, 1.3);
-      oval(c, 0, 0, 12.9, 14, null, '#d2d1a0', 1);
-      eye(c, -5, -2, 0.6, 1);
-      eye(c, 6, -2, 0.6, 0);
-      line(c, 'M-10 -8 L-3 -5 M3 -6 L10 -10', ink, 1.8);
-      path(c, 'M-6 6 Q0 11 7 4 Q3 15 -3 12Z', '#643e32', ink, 1.1);
+    legs(c, k, 10, '#33505c');
+    arms(c, 18, -24, k);
+    local(c, 0, -25, 1, 0.17 + k * 0.025, () => {
+      oval(c, 4, 1, 21, 22, '#263c49', ink, 2.7);
+      oval(
+        c,
+        0,
+        0,
+        21,
+        22,
+        enamel(c, -18, -21, 18, 19, [
+          [0, '#9ad4b0'],
+          [0.38, '#46948b'],
+          [1, '#235264'],
+        ]),
+        ink,
+        2.1,
+      );
+      for (let i = 0; i < 8; i++)
+        local(c, 0, 0, 1, (i * Math.PI) / 4, () =>
+          path(c, 'M-3 -21L3 -21L2 -16L-2 -16Z', i % 2 ? '#dfae70' : '#ffe5a6', ink, 0.55),
+        );
+      oval(c, 0, -1, 15.5, 16, '#315c63', '#f2cd80', 1.2);
+      path(c, 'M-17 -3l8 -5 9 3 11-6 6 3-3 9-8 2-5-3-5 5-9-2Z', '#252d43', ink, 1.2);
+      path(c, 'M-11 -2l7 1-3 3-4 -1ZM5 -3l7-4-1 4-5 3Z', '#baffcf', null);
+      path(c, 'M-7 8q7 5 16-2q-4 11-11 8Z', '#7a3749', ink, 1);
+      line(c, 'M-4 9q5 2 10-1', cream, 1.1);
+      path(c, 'M-12 -15l-9-4-3-7 9 5 6 1Z', '#ba5953', ink, 1.1);
+      star(c, -11, -16, 3, gold, ink, 0.7);
     });
   }
   function domino(c, p = 0) {
     const k = Math.sin((p * Math.PI) / 4) * 2;
-    legs(c, k, 9, '#704c48');
+    legs(c, k, 10, '#544454');
     arms(c, 15, -29, k);
-    local(c, 0, -29, 1, -0.22 + k * 0.018, () => {
-      box(c, -13, -26, 30, 50, 5, '#786a66', ink, 2.5);
-      box(c, -16, -27, 29, 49, 4, '#393d47', ink, 2.5);
-      box(c, -13, -24, 23, 43, 3, null, '#9d9380', 1);
-      line(c, 'M-12 -2 L9 -2', '#d8bf8b', 1.3);
+    local(c, 0, -28, 1, -0.17 + k * 0.018, () => {
+      path(c, 'M-16 -23L-13 -29L10 -30L17 -25L17 18L11 23L-12 23L-16 18Z', '#4d4559', ink, 2.5);
+      path(
+        c,
+        'M-15 -24l4-4 20-1 3 4v42l-3 3h-21l-3-4Z',
+        enamel(c, -16, -27, 15, 22, [
+          [0, '#647682'],
+          [0.36, '#354452'],
+          [1, '#23263a'],
+        ]),
+        '#252534',
+        1.6,
+      );
+      line(c, 'M-12 13v-35l3-3 15-1m5 7v32l-2 4-10 1', '#be9c7b', 1);
       for (const [x, y] of [
-        [-7, -18],
-        [2, -11],
-        [-6, 13],
+        [-7, -19],
+        [3, -13],
+        [-7, 11],
         [4, 6],
       ])
-        oval(c, x, y, 2.5, 2.7, '#ebd5a7', null);
-      eye(c, -6, -4, 0.53, -1);
-      eye(c, 3, -5, 0.53, -1);
-      line(c, 'M-11 -10 L-4 -8 M0 -8 L7 -12', '#edd9ad', 1.8);
+        oval(c, x, y, 2.6, 2.8, '#dfb98c', ink, 0.9);
+      path(c, 'M-21 -11L-14 -15L-4 -8L10 -12L17 -10L12 -1L0 4L-15 -1Z', '#302738', ink, 1.5);
+      path(c, 'M-12 -7l8 2-1 2-6-1ZM1 -5l9-3-2 3-7 3Z', '#ffc58a', null);
+      path(c, 'M-14 -1l4 1-1 9-6 7Z', '#9f3b50', ink, 1);
+      line(c, 'M-6 18l7-3m3-1 4-2', '#82878a', 1.2);
     });
   }
   function card(c, p = 0) {
-    let k = Math.sin((p * Math.PI) / 4) * 2;
-    legs(c, k, 9);
-    arms(c, 17, -28, k);
-    local(c, 0, -26, 1, 0.17 + k * 0.018, () => {
-      box(c, -18, -24, 36, 46, 4, '#d4bd91', ink, 2.3);
-      box(c, -20, -26, 36, 46, 4, cream, ink, 2.3);
-      label(c, 'A', -13, -17, 9, red);
-      suit(c, 0, 0, 1, 'heart');
-      eye(c, -5, -4, 0.47);
-      eye(c, 5, -3, 0.47);
-      line(c, 'M-4 3 Q0 8 5 3', ink, 1.6);
+    const k = Math.sin((p * Math.PI) / 4) * 2;
+    legs(c, k, 9, '#624659');
+    arms(c, 16, -28, k);
+    local(c, 0, -26, 1, 0.15 + k * 0.018, () => {
+      path(c, 'M-21 -24L11 -27L18 -21L17 20L10 23L4 20L-1 24L-8 19L-16 20Z', '#a76e67', ink, 2.4);
+      path(
+        c,
+        'M-21 -24L10 -26L15 -21L13 18L6 16L0 21L-7 17L-16 18Z',
+        enamel(c, -19, -25, 14, 17, [
+          [0, '#fff1cb'],
+          [0.58, '#ebcaa3'],
+          [1, '#b99695'],
+        ]),
+        ink,
+        1.4,
+      );
+      line(c, 'M-17 -13l-1 -8 8-1M11 5l-1 8-5-1', '#a47767', 1);
+      label(c, 'A', -12, -16, 9, '#a0394d');
+      path(c, 'M2 -9l10 6L4 11L-9 -1Z', '#933649', ink, 1.3);
+      path(c, 'M-16 -7l11 1 7-4 13 2-6 8-8 -1-4 2-8-1Z', '#303141', ink, 1);
+      path(c, 'M-9 -4l6 2-2 2-4-1ZM4 -5l6-1-2 3-4 1Z', '#ffe9ae', null);
+      path(c, 'M11 -26l1 7 5-2Z', '#dbac91', ink, 0.8);
+      path(c, 'M-15 8l8-2 4 2-9 2-5 4ZM-12 10l9 -1-6 6Z', '#ae4758', ink, 0.8);
     });
   }
   function suit(c, x, y, s, type) {
@@ -390,28 +417,13 @@ window.Art = (() => {
           2.6,
         );
         line(c, 'M-17 -17 Q-11 -21 -4 -18 Q4 -16 12 -20', '#ffc382', 2);
-      } else if (id === 'star' || id === 'nova') {
+      } else if (id === 'star') {
         star(c, 1, 3, 25, '#be8031', ink, 2.8, 5, 0.53);
         star(c, -1, -1, 25, '#f6c14d', ink, 2.5, 5, 0.53);
         path(c, 'M-1 -23 L3 -7 L-1 -2 L-7 -9Z', '#ffeaa3', null);
         oval(c, -6, 0, 1.5, 3, ink, null);
         oval(c, 3, 0, 1.5, 3, ink, null);
-      } else if (id === 'cards') {
-        local(c, -6, 1, 1, -0.35, () => {
-          box(c, -12, -19, 24, 37, 3, '#cc6150', ink, 2);
-          box(c, -9, -16, 18, 31, 1, null, '#f8d4a5', 1);
-          star(c, 0, 0, 6, cream, null);
-        });
-        local(c, 6, 0, 1, 0.16, () => {
-          box(c, -12, -19, 24, 37, 3, cream, ink, 2.2);
-          label(c, 'A', -6, -12, 7, red);
-          suit(c, 0, 1, 0.75, 'heart');
-          label(c, 'A', 6, 12, 6, red);
-        });
-      } else if (id === 'orbit') {
-        local(c, 0, 24, 1, 0, () => chip(c, 0));
-      } else if (id === 'dice') {
-        local(c, 0, 21, 0.94, 0, () => die(c, 0));
+
       } else if (id === 'coin') {
         oval(c, 3, 1, 18, 23, '#b47a34', ink, 2.5, 0.15);
         oval(c, 0, 0, 18, 23, '#edb447', ink, 2, 0.15);
@@ -459,64 +471,85 @@ window.Art = (() => {
         .catch(() => {});
     }
   }
+  // The upper-left edge of each coloured panel catches the key light; the opposite bevel is cool.
+  // Bake the relief into each cached illustration before it is drawn on the stage.
+  function finishSurface(canvas, radius) {
+    const c = canvas.getContext('2d'),
+      w = canvas.width,
+      h = canvas.height;
+    const image = c.getImageData(0, 0, w, h),
+      data = image.data;
+    const luminance = new Uint8Array(w * h);
+    for (let i = 0; i < luminance.length; i++) {
+      const n = i * 4;
+      luminance[i] = data[n + 3] < 32 ? 16 : (data[n] * 3 + data[n + 1] * 6 + data[n + 2]) / 10;
+    }
+    const margin = Math.max(1, Math.round(radius));
+    const offset = (w + 1) * margin;
+    for (let y = margin; y < h - margin; y++) {
+      const end = (y + 1) * w - margin;
+      for (let i = y * w + margin; i < end; i++) {
+        const n = i * 4;
+        if (data[n + 3] < 140) continue;
+        const l = luminance[i];
+        const edge = (Math.max(0, l - luminance[i - offset]) - Math.max(0, l - luminance[i + offset])) * 0.32;
+        const value = (l - 122) * 0.12,
+          shade = Math.max(0, (136 - l) / 136);
+        data[n] += (data[n] - l) * 0.11 + value + edge * 1.12 - shade * 6;
+        data[n + 1] += (data[n + 1] - l) * 0.09 + value + edge * 0.88 - shade * 3;
+        data[n + 2] += (data[n + 2] - l) * 0.08 + value * 0.55 + edge * 0.61 + shade * 8;
+      }
+    }
+    c.putImageData(image, 0, 0);
+  }
   function sprite(type, pose = 0) {
     const key = type + (pose % 8);
     if (cache.has(key)) return cache.get(key);
-    let a = document.createElement('canvas');
-    a.width = frame.width;
-    a.height = frame.height;
-    const g = a.getContext('2d');
+    const density = 1.6;
+    const source = document.createElement('canvas');
+    source.width = Math.ceil(frame.width * density);
+    source.height = Math.ceil(frame.height * density);
+    const g = source.getContext('2d', { willReadFrequently: true });
+    g.scale(density, density);
     g.translate(frame.footX, frame.footY);
     g.scale(frame.scale, frame.scale);
     drawables[type](g, pose);
-    const out = document.createElement('canvas');
-    out.width = a.width;
-    out.height = a.height;
-    const v = out.getContext('2d');
-    for (const [x, y] of [
-      [-2, 0],
-      [2, 0],
-      [0, -2],
-      [0, 2],
-      [-1, -1],
-      [1, 1],
-    ])
-      v.drawImage(a, x, y);
-    v.globalCompositeOperation = 'source-in';
-    v.fillStyle = '#fff0c2';
-    v.fillRect(0, 0, out.width, out.height);
-    v.globalCompositeOperation = 'source-over';
-    v.drawImage(a, 0, 0);
+    finishSurface(source, 1.5);
     const tile = document.createElement('canvas');
-    tile.width = Math.round(out.width * 0.65);
-    tile.height = Math.round(out.height * 0.65);
-    const pixels = tile.getContext('2d', { willReadFrequently: true });
-    pixels.drawImage(out, 0, 0, tile.width, tile.height);
-    const image = pixels.getImageData(0, 0, tile.width, tile.height);
-    const rgba = image.data;
-    let left = tile.width, top = tile.height, right = -1, bottom = -1;
-    for (let i = 0; i < rgba.length; i += 4) {
-      rgba[i + 3] = rgba[i + 3] >= 100 ? 255 : 0;
-      if (pose % 8 === 0 && rgba[i + 3]) {
-        const x = (i / 4) % tile.width, y = Math.floor(i / 4 / tile.width);
-        left = Math.min(left, x);
-        top = Math.min(top, y);
-        right = Math.max(right, x);
-        bottom = Math.max(bottom, y);
-      }
-      for (let channel = 0; channel < 3; channel++) {
-        rgba[i + channel] = Math.round(rgba[i + channel] / 8) * 8;
-      }
+    tile.width = source.width;
+    tile.height = source.height;
+    const ctx = tile.getContext('2d', { willReadFrequently: true });
+    // A narrow directional rim keeps the figure readable on stone and foliage.
+    ctx.drawImage(source, -1.6, -1.6);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = type === 'hero' ? '#ffe7ac' : '#c9ad9c';
+    ctx.fillRect(0, 0, tile.width, tile.height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(source, 0, 0);
+    if (pose % 8 === 0) {
+      const data = ctx.getImageData(0, 0, tile.width, tile.height).data;
+      let left = tile.width,
+        top = tile.height,
+        right = 0,
+        bottom = 0;
+      for (let i = 3; i < data.length; i += 4)
+        if (data[i] > 25) {
+          const x = ((i - 3) / 4) % tile.width,
+            y = Math.floor((i - 3) / 4 / tile.width);
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      portraitBounds.set(type, [left, top, right - left + 1, bottom - top + 1]);
     }
-    pixels.putImageData(image, 0, 0);
-    if (pose % 8 === 0) portraitBounds.set(type, [left, top, right - left + 1, bottom - top + 1]);
     cacheRaster(cache, key, tile);
     return tile;
   }
   const flashTiles = new Map();
   function actor(c, t, x, y, s, p, flip = 1, flash = 0) {
     c.save();
-    c.imageSmoothingEnabled = false;
+    c.imageSmoothingEnabled = true;
     c.translate(Math.round(x), Math.round(y));
     c.scale(s * flip, s);
     const tile = sprite(t, p);
@@ -544,10 +577,13 @@ window.Art = (() => {
   function portrait(c, type, width, height) {
     const tile = sprite(type), [x, y, w, h] = portraitBounds.get(type);
     const scale = Math.min((width - 6) / w, (height - 6) / h);
-    c.imageSmoothingEnabled = false;
+    c.imageSmoothingEnabled = true;
     c.drawImage(tile, x, y, w, h, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale);
   }
   return {
+    finishSurface,
+    enamel,
+    brass,
     portrait,
     cacheRaster,
     ink,

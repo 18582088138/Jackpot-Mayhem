@@ -3,13 +3,29 @@ window.BossArt = (() => {
   const { path, line, box, oval, eye, shoe, star, local, gold, cream, ink, red, blue } = Art;
   const jade = '#76a999', plum = '#97768d', pink = '#df9daa', brass = '#c18f51';
   function face(c, x, y, gap = 7, size = 0.72) {
-    eye(c, x - gap, y, size, 1);
-    eye(c, x + gap, y - 1, size, 1);
-    path(c, 'M' + (x - 3) + ' ' + (y + 8) + 'q5 3 10 -2q-3 10 -10 2Z', '#784e42', ink, 1.2);
+    local(c, x, y, size, 0, () => {
+      const dx = gap / size;
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        path(c, `M${dx - 6} -3l12-5-1 9-3 4-6-1Z`, '#fff0b7', ink, 1.7);
+        path(c, `M${dx - 2} -3l4-2-1 6-3 1Z`, '#9c3b4a', ink, 0.85);
+        line(c, `M${dx - 6} -4l13-5`, ink, 2.1);
+        oval(c, dx - 0.6, -2.5, 0.9, 0.9, '#fff9d0', null);
+        c.restore();
+      }
+      path(c, 'M-5 9Q1 11 9 6Q9 15 2 15L-4 13Z', '#773449', ink, 1.3);
+      path(c, 'M0 10l4-1-2 3Z', cream, null);
+    });
   }
   function wheel(c, x, y, r) {
-    oval(c, x, y, r, r, '#586164', ink, 2.4);
-    oval(c, x, y, r * 0.5, r * 0.5, gold, ink, 1.3);
+    oval(c, x, y, r, r, '#344256', ink, 2.4);
+    oval(c, x, y, r * 0.74, r * 0.74, '#784255', '#d09e70', 1.1);
+    for (let i = 0; i < 6; i++)
+      local(c, x, y, r / 8, (i * Math.PI) / 3, () => {
+        line(c, 'M0 -5.8v3.8', '#e3b877', 1.4);
+      });
+    oval(c, x, y, r * 0.27, r * 0.27, gold, ink, 0.9);
   }
   // Each silhouette is drawn around its body centre; Art.sprite bakes the eight paper-cut poses.
   const bodies = {
@@ -21,14 +37,20 @@ window.BossArt = (() => {
       face(c, 1, 1);
     },
     claw(c, k) {
-      box(c, -27, -31, 54, 56, 5, jade, ink, 2.7);
-      box(c, -21, -24, 42, 34, 2, '#b9d1bf');
+      box(c, -27, -31, 54, 56, 5, Art.enamel(c,-25,-30,22,22,[[0,'#a4cba9'],[.46,'#528c88'],[1,'#36435b']]), ink, 2.7);
+      box(c, -22, -26, 44, 38, 3, Art.brass(c,-20,-25,42,37));
+      box(c, -20, -23, 40, 32, 2, Art.enamel(c,-21,-24,18,11,[[0,'#6c9a9b'],[.44,'#334657'],[1,'#50384e']]));
+      for (const [x,y,shade] of [[-12,4,'#d76b70'],[-4,5,'#e5bc78'],[8,4,'#73ab9f'],[14,6,'#d8987c']]) {
+        oval(c,x,y,4.2,3.8,shade,ink,.9);
+      }
+      line(c,'M-16 -14l6-7m-6 14 5-6m15-4 5-5','#c4e0cc88',1.4);
       line(c, 'M0 -24V-15', ink, 2);
       local(c, 0, -13, 1, k * 0.13, () => {
         path(c, 'M-2 -3L-12 6L-7 12L-8 7L0 3L8 7L7 12L12 6L2 -3Z', brass);
       });
       face(c, 0, 17, 9, 0.52);
       box(c, -29, -34, 58, 7, 2, red);
+      for(const x of [-24,-12,0,12,24]) oval(c,x,-30.5,1.25,1.25,'#ffe9a2',null);
     },
     teacup(c) {
       oval(c, 27, -6, 13, 13, '#84bcb1');
@@ -79,8 +101,8 @@ window.BossArt = (() => {
     },
     mirror(c) {
       path(c, 'M-7 14L-9 25Q0 33 9 25L7 14Z', brass);
-      oval(c, 0, -7, 26, 33, gold, ink, 2.6);
-      oval(c, 0, -8, 21, 27, '#8cb2b2');
+      oval(c, 0, -7, 26, 33, Art.brass(c,-24,-37,45,62), ink, 2.6);
+      oval(c, 0, -8, 21, 27, Art.enamel(c,-18,-29,19,17,[[0,'#90bec1'],[.5,'#607d92'],[.55,'#a8c4c9'],[1,'#545579']]));
       line(c, 'M-16 -9L-4 -26M6 -19L12 -26M7 7L16 -5', cream, 2.8);
       face(c, 0, -6);
       star(c, 0, -40, 7, cream);
@@ -141,11 +163,14 @@ window.BossArt = (() => {
     },
     train(c) {
       box(c, -32, -28, 25, 40, 3, '#577983');
-      box(c, -27, -22, 15, 15, 1, '#c4d4bd');
+      box(c, -27, -22, 15, 15, 1, Art.enamel(c,-27,-22,-12,-7,[[0,'#fff3b5'],[.55,'#ffc781'],[1,'#c87a65']]));
+      line(c,'M-19 -21v13m-7-8h13', '#6d525c', 1.4);
       box(c, -35, -32, 31, 6, 2, plum);
-      box(c, -8, -12, 38, 28, 9, jade);
+      box(c, -8, -12, 38, 28, 9, Art.enamel(c,-5,-12,3,15,[[0,'#b1dbc3'],[.4,'#528c85'],[1,'#2a424e']]));
+      line(c,'M-3 -11v24m24-25v25', '#bd946e', 1.5);
       path(c, 'M11 -13L8 -30L5 -34H25L21 -29L20 -13Z', '#5d6675');
       path(c, 'M-34 11H29L39 22H-33Z', red);
+      line(c, 'M25 13l7 7m-3-8 8 8', '#e5bb82', 1.3);
       face(c, 11, -3, 6, 0.58);
       for (const x of [-21,0,21]) wheel(c, x, 19, 8);
       line(c, 'M-20 19L22 17', brass, 3);
@@ -181,17 +206,19 @@ window.BossArt = (() => {
     },
     clock(c, k) {
       oval(c, 0, -32, 8, 8, null, brass, 4);
-      oval(c, 0, -4, 27, 29, brass, ink, 2.6);
-      oval(c, 0, -4, 22, 24, cream);
+      oval(c, 0, -4, 27, 29, Art.brass(c,-23,-29,50,51), ink, 2.6);
+      oval(c, 0, -4, 22, 24, Art.enamel(c,-20,-26,20,17,[[0,'#ffe6ac'],[.56,'#e3be8d'],[1,'#b99386']]));
+      oval(c,0,-4,17,18.5,null,'#ab887a',.7);
       for (let i = 0; i < 12; i++)
         local(c, 0, -4, 1, i * Math.PI / 6, () => line(c, 'M0 -21V-18', ink, 1.6));
       local(c, 0, -4, 1, k * 0.3, () => line(c, 'M-9 -7L0 0L7 -13', red, 2.6));
       eye(c, -8, 4, 0.5); eye(c, 8, 4, 0.5);
     },
     eclipse(c, k) {
-      path(c, 'M-31 19Q-25 1 -27 -19Q-12 -42 6 -34Q24 -35 29 -14Q22 1 32 20L20 17L11 24L1 18L-11 24L-20 17Z', '#706781');
-      oval(c, 0, -9, 23, 23, '#e8bf75');
-      oval(c, 5 + k, -11, 18, 18, '#56566b');
+      path(c, 'M-31 19Q-25 1 -27 -19Q-12 -42 6 -34Q24 -35 29 -14Q22 1 32 20L20 17L11 24L1 18L-11 24L-20 17Z', Art.enamel(c,-26,-26,25,22,[[0,'#887aa7'],[.48,'#49415d'],[1,'#252d48']]));
+      line(c, 'M-29 16l9-3 9 7 11-6 11 6 9-7 9 3', '#d3a573', 1.1);
+      oval(c, 0, -9, 23, 23, Art.brass(c,-23,-28,42,41));
+      oval(c, 5 + k, -11, 18, 18, Art.enamel(c,-10,-23,19,7,[[0,'#776785'],[.6,'#42445e'],[1,'#342c4d']]));
       eye(c, 7, -11, 0.75);
       for (const [x, y] of [[-17,12],[15,14],[-27,-23],[27,-29]]) star(c, x, y, 4, cream, null);
     },

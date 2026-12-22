@@ -7,6 +7,7 @@
     <title>Jackpot Mayhem · 头奖狂潮</title>
     <link rel="icon" type="image/png" href="assets/ticket.png" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="admission.css" />
   </head>
   <body>
     <main class="shell">
@@ -16,17 +17,49 @@
           <div class="wordmark"><strong>JACKPOT</strong><span>MAYHEM</span></div>
         </div>
         <div class="mast-actions">
-          <a id="open-atlas" class="atlas-link" href="atlas.html?from=game" target="_blank" rel="noopener"><i data-icon="book"></i> 游园图鉴</a>
+          <a id="open-atlas" class="atlas-link" href="atlas.html?from=game" target="_blank" rel="noopener" title="游园图鉴 [I]" aria-keyshortcuts="I"><i data-icon="book"></i> 游园图鉴</a>
           <button id="audio" class="utility" title="切换声音 [M]" aria-label="切换声音">
             <i data-icon="sound"></i></button
-          ><button id="help" class="utility" title="玩法指南 [?]" aria-label="玩法指南">
+          ><button id="help" class="utility" title="玩法指南 [H / ?]" aria-label="玩法指南" aria-keyshortcuts="H ?">
             <i data-icon="help"></i></button
           ><button id="full" class="utility" title="全屏 [F]" aria-label="切换全屏">
             <i data-icon="full"></i>
           </button>
         </div>
       </header>
-      <div class="layout">
+      <section id="title-screen" class="admission" aria-labelledby="game-title">
+        <div class="night-poster">
+          <canvas id="title-art" width="960" height="800" aria-hidden="true"></canvas>
+          <div class="poster-copy">
+            <span class="show-bill" lang="en">JACKPOT MAYHEM</span>
+            <h1 id="game-title" aria-label="头奖狂潮">头奖<span>狂潮</span></h1>
+            <p>闭园铃响，角子小子登场。<br>收集硬币，拉动摇杆，迎战失控的游乐设施。</p>
+            <button class="admit-button" id="choose-stage">开始游园 <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <div class="ticket-foot">
+          <div class="ticket-type"><small lang="en">ADMIT ONE</small><strong>单人游园票</strong></div>
+          <dl class="ticket-facts" id="ticket-facts">
+            <div><dt>场次时长</dt><dd>3 <small>分钟</small></dd></div>
+            <div><dt>怪客波次</dt><dd>6 <small>波</small></dd></div>
+            <div><dt>设施遭遇</dt><dd>3 <small>座</small></dd></div>
+          </dl>
+          <div class="ticket-code" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section id="stage-screen" class="admission booking" aria-labelledby="booking-title" hidden>
+        <div class="booking-head">
+          <div><small class="print-label" lang="en">STAGE SELECT</small><h1 id="booking-title">选择关卡</h1></div>
+          <button id="booking-back" class="back-button">← 返回</button>
+        </div>
+        <fieldset class="stage-list" id="stage-list"><legend class="sr-label">选择游园路线</legend></fieldset>
+        <p id="booking-story" hidden></p>
+        <div class="booking-desk">
+          <fieldset id="difficulty-list"><legend>游园难度</legend></fieldset>
+          <button class="admit-button" id="enter-stage" title="方向键选择，Tab 切换到难度，Enter 入场">检票入场 <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      <div class="layout" id="game-screen" hidden>
         <section class="play-column">
           <div class="board">
             <header class="board-bar">
@@ -48,9 +81,12 @@
                 <div class="wave-pill">WAVE <b id="wave">01</b></div>
               </div>
               <div class="kills-pill" title="击败数"><i data-icon="skull"></i><b id="kills">0</b></div>
+              <div id="story-status" hidden></div>
               <div class="world-caption"><i></i> <span id="scene-text">移动开始游园</span> <i></i></div>
               <div id="boss-bar" hidden><span></span><b></b></div>
+              <button id="story-action" hidden></button>
               <div id="toast" role="status"></div>
+              <button class="touch-action" id="touch-spin" aria-label="摇奖"><i data-icon="lever"></i></button>
               <button class="touch-action" id="touch-dash" aria-label="冲刺"><i data-icon="bolt"></i></button>
               <div id="stick" hidden><b></b></div>
             </div>
@@ -60,7 +96,11 @@
                 <div class="health-line">
                   <strong>角子小子</strong><span><i data-icon="heart"></i><b id="hp">100 / 100</b></span>
                 </div>
-                <div class="health-track"><b id="hp-fill"></b></div>
+                <div class="health-track" aria-hidden="true">
+                  <b id="hp-fill"></b>
+                  <span id="temp-hp-track" hidden><i id="temp-hp-fill"></i></span>
+                </div>
+                <div id="temp-hp-label" hidden></div>
                 <div class="xp-line">
                   <strong>LV.<b id="level">1</b></strong>
                   <div class="xp-track"><b id="xp-fill"></b></div>
@@ -76,7 +116,7 @@
           <div class="controls">
             <span
               ><kbd>W</kbd><span class="keyrow"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span
-            ><em>移动</em><kbd class="widekey">SPACE</kbd><em>冲刺</em><kbd>B</kbd><em>背包</em><kbd>ESC</kbd
+            ><em>移动</em><kbd class="widekey">SPACE</kbd><em>冲刺</em><kbd>B</kbd><em>摇奖</em><kbd>V</kbd><em>背包</em><kbd id="interact-key" hidden>E</kbd><em id="interact-label" hidden>互动</em><kbd>ESC</kbd
             ><em>暂停</em>
             <div class="auto"><b></b> 自动攻击</div>
           </div>
@@ -98,14 +138,16 @@
                 </div>
                 <span class="pay-left"></span><span class="pay-right"></span>
               </div>
+              <div id="story-case" hidden></div>
               <div class="wallet">
-                <span><i data-icon="coin"></i> 投币进度</span><strong><b id="coins">0</b> / 5</strong>
+                <span><i data-icon="coin"></i> <span id="wallet-label">投币进度</span></span><strong><b id="coins">0</b><span id="wallet-cost"> / 5</span></strong>
               </div>
               <div class="coin-lamps" id="lamps"><i></i><i></i><i></i><i></i><i></i></div>
-              <button id="spin" class="spin">
-                <i data-icon="lever"></i><span>启动摇奖</span><kbd>B</kbd>
+              <button id="spin" class="spin" aria-keyshortcuts="B" title="战斗中按 B 摇奖">
+                <i data-icon="lever"></i><span>摇奖</span><kbd aria-hidden="true">B</kbd>
               </button>
               <div class="cab-note" id="spin-note">集满 5 枚硬币，摇取武器或属性</div>
+              <div class="cab-note" id="story-effect" role="status" hidden></div>
             </div>
           </section>
           <section class="loadout">
@@ -113,7 +155,7 @@
               <div class="section-icon"><i data-icon="cards"></i></div>
               <div>
                 <small>LOADOUT</small>
-                <h2>武器背包</h2>
+                <h2><button id="open-bag" title="查看背包 [V]" aria-keyshortcuts="V">武器背包 <kbd>V</kbd></button></h2>
               </div>
               <span id="slots">01 / 04</span>
             </header>
@@ -124,6 +166,7 @@
               <span><i data-icon="map"></i> 游园导览</span><small>PARK MAP</small>
             </header>
             <canvas id="map-art" width="540" height="150" aria-label="广场地图与角色位置"></canvas>
+            <div id="story-route" hidden></div>
             <div class="next-ride">
               <canvas id="ride-portrait" width="92" height="84" aria-hidden="true"></canvas>
               <div class="ride-info">
@@ -135,7 +178,7 @@
             </div>
           </section>
           <button class="manual-link" id="guide">
-            <span><i data-icon="book"></i> 游园手册</span><i data-icon="right"></i>
+            <span><i data-icon="book"></i> 游园手册</span><kbd aria-hidden="true">H</kbd>
           </button>
         </aside>
       </div>
@@ -144,21 +187,50 @@
         <span>ARCADE EDITION <b>◆</b> VOL. 01</span>
       </footer>
     </main>
+    <template id="machine-template">
+      <div class="story-machine">
+        <div class="machine-housing">
+          <div class="machine-crown" aria-hidden="true"><b>JACKPOT</b></div>
+          <div class="machine-window">
+            <canvas class="story-board" width="510" height="300" role="img"></canvas>
+          </div>
+          <div class="machine-apron">
+            <span class="coin-slot" aria-hidden="true"></span>
+            <span class="price-plate">下抽 <b></b> 币</span>
+          </div>
+        </div>
+        <button type="button" class="story-lever"><i class="lever-shaft" aria-hidden="true"></i><span class="lever-hub" aria-hidden="true"></span><span class="lever-label">拉杆</span></button>
+      </div>
+    </template>
     <dialog id="dialog"><div id="dialog-content"></div></dialog>
     <script src="data/catalog.js"></script>
+    <script src="data/story-park.js"></script>
+    <script src="src/evolution.js"></script>
     <script src="src/progression.js"></script>
     <script src="data/tokens.js"></script>
     <script src="src/art.js"></script>
+    <script src="src/story-prizes.js"></script>
     <script src="src/weapon-art.js"></script>
+    <script src="src/evolution-art.js"></script>
+    <script src="src/mob-forms.js"></script>
     <script src="src/scenery.js"></script>
+    <script src="src/story-scenery.js"></script>
     <script src="src/boss-art.js"></script>
+    <script src="src/story-actors.js"></script>
     <script src="src/world.js"></script>
     <script src="src/sound-bank.js"></script>
+    <script src="data/bgm.js"></script>
     <script src="src/audio.js"></script>
     <script src="dist/graphics.js"></script>
     <script src="src/boss-attacks.js"></script>
+    <script src="src/story-combat.js"></script>
     <script src="src/boss-loot.js"></script>
     <script src="src/combat-art.js"></script>
+    <script src="src/stages.js"></script>
+    <script src="src/story-jackpot.js"></script>
+    <script src="src/story-run.js"></script>
+    <script src="src/admission-art.js"></script>
+    <script src="src/story-ui.js"></script>
     <script src="src/game.js"></script>
     <script src="src/ui.js"></script>
   </body>

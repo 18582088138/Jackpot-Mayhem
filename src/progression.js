@@ -47,10 +47,29 @@ window.Progression = (() => {
     }
     return w;
   }
+  // Each new body is a larger step than the previous one. The end values and the
+  // exact unlock levels belong to the individual toy, including signed orbit rates.
+  const growth = [0, 0.14, 0.31, 0.5, 0.73, 1];
+  const whole = new Set(['speed', 'range', 'jump', 'reach', 'radius', 'hp']);
+  function formStats(base, route, level) {
+    const stats = { ...base };
+    for (const [key, end] of Object.entries(route.final)) {
+      const value = base[key] + (end - base[key]) * growth[level - 1];
+      stats[key] = whole.has(key) ? Math.round(value) : round(value);
+    }
+    for (const [key, values] of Object.entries(route.tracks)) stats[key] = values[level - 1];
+    return stats;
+  }
+  function evolvedWeapon(id, base, level) {
+    if (!Evolution.weapons[id]) return weaponLevel(base, level);
+    const start = weaponLevel(base, 1);
+    if (base.style === 'return') start.hitRadius = 8;
+    return { ...formStats(start, Evolution.weapons[id], level), level };
+  }
   const weapons = Object.fromEntries(
     Object.entries(Catalog.weapons).map(([id, base]) => [
       id,
-      Array.from({ length: maxLevel }, (_, i) => weaponLevel(base, i + 1)),
+      Array.from({ length: maxLevel }, (_, i) => evolvedWeapon(id, base, i + 1)),
     ]),
   );
   function weapon(id, level = 1) {
@@ -59,9 +78,48 @@ window.Progression = (() => {
   function waveAt(mode, time) {
     return Math.max(1, Math.min(mode.waves.length, 1 + Math.floor(time / mode.waveSeconds)));
   }
+  function restoreHealth(player, amount) {
+    const restored = Math.min(amount, Math.max(0, player.maxHp - player.hp));
+    const overflow = amount - restored;
+    player.hp += restored;
+    player.tempHp = (player.tempHp ?? 0) + overflow;
+    return overflow;
+  }
+  function takeDamage(player, amount) {
+    const cushion = player.tempHp ?? 0;
+    const absorbed = Math.min(amount, cushion);
+    player.tempHp = cushion - absorbed;
+    player.hp = Math.max(0, player.hp - (amount - absorbed));
+  }
+  function gainExperience(state, amount) {
+    const levelBefore = state.level;
+    const player = state.player;
+    state.xp += amount;
+    while (state.xp >= state.need) {
+      state.xp -= state.need;
+      state.level++;
+      state.need = 4 + state.level * 2;
+      player.maxHp += 8;
+      restoreHealth(player, 23);
+      player.power += 0.08;
+    }
+    return state.level - levelBefore;
+  }
   function enemy(base, wave, mode, difficulty) {
     const progress = Math.min(1, Math.max(0, (wave - 1) / Math.max(1, mode.waves.length - 1)));
     const boss = !!base.relic;
+    const lineage = Evolution.mobs[base.skin];
+    if (!boss && lineage) {
+      const level = Math.min(maxLevel, Math.max(1, wave));
+      const stats = formStats(base, lineage, level);
+      return {
+        hp: stats.hp,
+        radius: stats.radius,
+        speed: round(stats.speed * difficulty.speed),
+        damage: round(stats.damage * difficulty.damage),
+        skin: Evolution.skin(base.skin, level),
+      };
+    }
     const attackScale = difficulty.damage * (1 + (boss ? 0.15 : 0.2) * progress);
     const damage = round(base.damage * attackScale);
     return {
@@ -69,11 +127,9 @@ window.Progression = (() => {
       speed: round(base.speed * difficulty.speed * (1 + (boss ? 0.08 : 0.14) * progress)),
       damage,
       // The original wheel and tent fire lighter pellets than their contact hits.
-      skillDamage: ['wheel', 'barrage'].includes(base.pattern)
-        ? round(12 * attackScale)
-        : Math.round(damage * 0.68),
+      skillDamage: ['wheel', 'barrage'].includes(base.pattern) ? round(12 * attackScale) : Math.round(damage * 0.68),
       skillInterval: round((base.pattern === 'barrage' ? 3.8 : 4.9) * (1 - 0.1 * progress)),
     };
   }
-  return { maxLevel, weapon, waveAt, enemy };
+  return { maxLevel, weapon, waveAt, enemy, restoreHealth, takeDamage, gainExperience };
 })();

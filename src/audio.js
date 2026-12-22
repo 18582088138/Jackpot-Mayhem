@@ -1,7 +1,8 @@
 'use strict';
 window.Sound = (() => {
-  let ctx, master, bank, room, effectsBus, musicGain, band;
-  let enabled = true, scene, timer, step = 0, nextTime = 0, variation = 0;
+  let ctx, master, bank, room, effectsBus, musicGain, scene;
+  let trackBuffer, trackSource, trackFade, trackOffset = 0, trackStart = 0, decoding = false;
+  let enabled = true, variation = 0;
   try {
     enabled = localStorage.getItem('jackpot.sound') !== 'off';
   } catch (e) {}
@@ -36,7 +37,7 @@ window.Sound = (() => {
       master.connect(compressor).connect(output).connect(ctx.destination);
       musicGain = ctx.createGain();
       musicGain.connect(master);
-      // A short stereo room on the effects return keeps the drum and bass attacks dry.
+      // The short stereo room is only on the effects return.
       room = ctx.createConvolver();
       const n = Math.ceil(ctx.sampleRate * 0.14);
       const impulse = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -60,7 +61,7 @@ window.Sound = (() => {
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     syncMusic();
   }
-  function voice(bus, name, t, level, rate = 1, position = 0, length = Infinity) {
+  function voice(bus, name, t, level, rate = 1, position = 0) {
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = bank[name];
     source.playbackRate.value = rate;
@@ -84,11 +85,6 @@ window.Sound = (() => {
       pan?.disconnect();
     };
     source.start(t);
-    if (length < source.buffer.duration / rate) {
-      gain.gain.setValueAtTime(level, t + length - 0.015);
-      gain.gain.linearRampToValueAtTime(0, t + length);
-      source.stop(t + length);
-    }
   }
 
   const transpose = (semitones) => 2 ** (semitones / 12);
@@ -119,14 +115,73 @@ window.Sound = (() => {
     level: (emit) => jingle(emit, [-12, -5, 0, 4, 7], 0.064, 0.37),
     spin: (emit) => { emit('knock', 0.52, 0.84); emit('rush', 0.27, 1.35); },
     reelTick: (emit, v) => emit('tick', 0.19, v),
-    reelStop: (emit) => { emit('knock', 0.52, 1.38); emit('clink', 0.20, 0.83); },
+    reelStop: (emit, v) => {
+      emit('pawl', 0.52, v);
+      emit('knock', 0.36, 0.84 * v, 0.008);
+    },
+    venueDoor: (emit) => {
+      emit('tick', 0.39, 0.78);
+      emit('rush', 0.27, 0.76, 0.035);
+      emit('knock', 0.50, 0.74, 0.16);
+    },
+    venueClear: (emit) => {
+      emit('stageBell', 0.51, 1);
+      emit('stageBell', 0.36, 1.5, 0.24);
+    },
+    luckySeven: (emit) => {
+      jingle(emit, [-5, 0, 7], 0.060, 0.45);
+      emit('windup', 0.50, 1, 0.20);
+    },
+    pursuerWait: (emit) => {
+      emit('knock', 0.38, 0.65);
+      emit('tick', 0.27, 0.70, 0.11);
+      emit('knock', 0.25, 0.58, 0.24);
+    },
+    finaleLever: (emit) => {
+      emit('windup', 0.55, 0.82);
+      emit('body', 0.76, 0.75, 0.37);
+      emit('stageBell', 0.48, 0.75, 0.43);
+      emit('organ', 0.38, 0.67, 0.56);
+    },
+    reelMiss: (emit) => {
+      emit('tick', 0.31, 1.04);
+      emit('knock', 0.35, 0.78, 0.092);
+    },
+    reelHeal: (emit) => {
+      emit('mallet', 0.34, 0.67);
+      emit('organ', 0.26, 1.68, 0.105);
+    },
+    reelFleet: (emit) => {
+      emit('rush', 0.25, 1.47);
+      emit('mallet', 0.32, 0.89, 0.055);
+      emit('mallet', 0.28, 1.33, 0.15);
+    },
+    reelGuard: (emit) => {
+      emit('body', 0.29, 0.78);
+      emit('stageBell', 0.30, 0.84, 0.045);
+    },
+    reelWin: (emit) => {
+      emit('clink', 0.34, 1.18);
+      jingle(emit, [0, 4, 7, 9, 12], 0.057, 0.39);
+      emit('organ', 0.23, 2, 0.23);
+    },
     reward: (emit) => { jingle(emit, [-5, 0, 4, 7, 12], 0.085, 0.40); emit('organ', 0.23, 2, 0.34); },
     relic: (emit) => {
       emit('clink', 0.40, 0.86);
       jingle(emit, [0, 7, 12, 16], 0.064, 0.38);
       emit('organ', 0.25, transpose(7), 0.19);
     },
-    warning: (emit) => { emit('alarm', 0.43, 1.5); emit('alarm', 0.35, 1.78, 0.13); },
+    warning: (emit, v) => { emit('alarm', 0.43, 1.5 * v); emit('alarm', 0.35, 1.78 * v, 0.13); },
+    ratchet: (emit, v) => { emit('tick', .52, 1.2*v); emit('knock', .62, .82*v, .025); },
+    kernel: (emit, v) => { emit('crunch', .57, 1.5*v); emit('body', .42, 1.18*v, .026); },
+    glass: (emit, v) => { emit('clink', .52, 1.33*v); emit('mallet', .26, 1.63*v, .037); },
+    whistle: (emit, v) => { emit('organ', .44, 1.64*v); emit('rush', .44, .72*v); },
+    bellStrike: (emit, v) => { emit('body', .73, .83*v); emit('clink', .53, .81*v, .016); },
+    stringSnap: (emit, v) => { emit('cardEdge', .46, 1.32*v); emit('zap', .43, .82*v, .013); },
+    reed: (emit, v) => { emit('organ', .42, .90*v); emit('mallet', .38, 1.35*v, .032); },
+    motor: (emit, v) => { emit('rush', .68, .84*v); emit('crunch', .50, .66*v, .048); },
+    firework: (emit, v) => { emit('boom', .63, .90*v); emit('flick', .39, 1.4*v, .065); },
+    relicBeat: (emit,v) => { emit('clink', .32, 1.33*v); emit('mallet', .26, 1.48*v, .025); },
     boss: (emit) => {
       emit('boom', 0.72, 0.85);
       [0, 0, -5].forEach((n, i) => emit('alarm', 0.49, transpose(n), i * 0.18));
@@ -140,20 +195,23 @@ window.Sound = (() => {
   const cooldown = {
     shot: 0.055, lob: 0.08, return: 0.08, chain: 0.09, orbit: 0.075, hit: 0.054, heavy: 0.07,
     rim: 0.055, arcHit: 0.065, waveHit: 0.08, pop: 0.067, blast: 0.10, nova: 0.10,
-    coin: 0.052, reward: 0.15, warning: 0.22,
+    coin: 0.052, reward: 0.15, warning: 0.22, relicBeat: .15,
+    venueDoor: .35, venueClear: .80, luckySeven: .55, pursuerWait: 1.2, finaleLever: 1.1,
+    reelTick: .031, reelMiss: .26, reelHeal: .26, reelFleet: .26, reelGuard: .26, reelWin: .40,
   };
   const lastSound = new Map();
   const rates = [1, 0.955, 1.045, 0.98, 1.025];
   const accents = { heavy: 0.65, blast: 0.77, nova: 0.77, hurt: 0.56, boss: 0.54, bossBreak: 0.45,
-    level: 0.74, reward: 0.70, relic: 0.61 };
+    level: 0.74, reward: 0.70, relic: 0.61, bellStrike: .64, firework: .60, motor: .72,
+    venueClear: .65, luckySeven: .59, finaleLever: .48, reelWin: .74 };
   function play(kind, position = 0, pitch = 1) {
     if (!enabled || !ctx || !effects[kind]) return;
     const t = ctx.currentTime;
-    if (t - (lastSound.get(kind) ?? -1) < (cooldown[kind] ?? 0)) return;
+    if (t - (lastSound.get(kind) ?? -Infinity) < (cooldown[kind] ?? 0)) return;
     lastSound.set(kind, t);
     const emit = (name, level, rate = 1, delay = 0) => voice(effectsBus, name, t + delay, level, rate, position);
     effects[kind](emit, pitch * rates[variation++ % rates.length]);
-    if (band && accents[kind]) {
+    if (trackSource && accents[kind]) {
       const gain = musicGain.gain;
       gain.cancelScheduledValues(t);
       gain.setTargetAtTime(accents[kind], t, 0.008);
@@ -164,91 +222,58 @@ window.Sound = (() => {
     play(kind, { x: (x - listener.x) / 160, z: (y - listener.y) / 160 }, pitch);
   }
 
-  // Eight bars in D minor. Each hook entry is a sixteenth-note slot and a pitch above D4.
-  const score = [
-    { root: 0, chord: [3, 7, 10], hook: [[0, 7], [3, 10], [6, 12], [10, 7]] },
-    { root: 0, chord: [3, 7, 9], hook: [[2, 5], [5, 7], [8, 3], [14, 2]] },
-    { root: 5, chord: [3, 8, 12], hook: [[0, 5], [3, 8], [6, 15], [11, 12]] },
-    { root: 7, chord: [2, 5, 11], hook: [[2, 11], [6, 7], [12, 2]] },
-    { root: -4, chord: [0, 5, 8], hook: [[0, 8], [3, 12], [6, 15], [10, 12]] },
-    { root: 5, chord: [0, 3, 8], hook: [[2, 15], [5, 12], [8, 5], [14, 7]] },
-    { root: 0, chord: [3, 7, 10], hook: [[0, 12], [4, 10], [7, 7], [10, 3]] },
-    { root: 7, chord: [2, 7, 11], hook: [[0, 4], [3, 7], [6, 11], [12, 7], [14, 11]] },
-  ];
-  const sixteenth = 60 / 132 / 4;
-  const swing = (index) => (index % 2) * 0.014;
-  function scoreStep(index, t) {
-    const i = index % 16, bar = Math.floor(index / 16) % score.length;
-    const { root, chord, hook } = score[bar];
-    const boss = scene.bossIndex > scene.bossCount;
-    const driving = boss || scene.wave >= 3;
-    const drum = (name, level, pan = 0, rate = 1) => voice(band, name, t, level, rate, pan);
-    if (i === 0 || i === 8 || (i === 10 && bar % 2 === 0) || (boss && i % 4 === 0))
-      drum('kick', i % 4 ? 0.44 : 0.61);
-    if (i === 4 || i === 12) drum('snare', 0.45, -0.07, i === 12 ? 1.03 : 1);
-    if (driving && bar % 2 && (i === 15 || (boss && i === 10))) drum('snare', 0.17, 0.14, 1.14);
-    if (i % 2 === 0) drum(i === 14 && bar % 2 ? 'openHat' : 'hat', i % 4 ? 0.20 : 0.12, 0.32);
-    else if (driving && i % 4 === 3) drum('hat', 0.087, -0.25, 1.12);
-
-    let bass;
-    if (i === 0 || i === 8) bass = root + (i === 8 && bar % 2 === 0 ? 12 : 0);
-    if (i === 6 || (i === 11 && driving)) bass = root + 7;
-    if (i === 14) bass = score[(bar + 1) % score.length].root - 1;
-    if (bass !== undefined) {
-      const short = i % 4 !== 0;
-      voice(band, 'bass', t + 0.005, short ? 0.37 : 0.46, transpose(bass), 0, sixteenth * (short ? 1.4 : 2.85));
-    }
-    if (i === 2 || i === 10 || (driving && i === 7 && bar % 2 === 0)) {
-      chord.forEach((n, j) => voice(band, 'organ', t + j * 0.004, 0.102, transpose(n), -0.33 + j * 0.24, 0.105));
-    }
-    for (const [slot, n] of hook) {
-      if (slot !== i) continue;
-      voice(band, 'mallet', t, 0.31, transpose(n - 12), -0.12, 0.26);
-      if (boss) voice(band, 'organ', t + 0.012, 0.105, transpose(n), 0.22, 0.15);
+  async function decodeTrack() {
+    if (decoding) return;
+    decoding = true;
+    try {
+      const packed = atob(window.JackpotBGM);
+      const bytes = new Uint8Array(packed.length);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = packed.charCodeAt(i);
+      trackBuffer = await ctx.decodeAudioData(bytes.buffer);
+      syncMusic(); // The player may have opened the bag or muted during decoding.
+    } catch (error) {
+      console.warn('BGM playback unavailable', error);
+    } finally {
+      decoding = false;
     }
   }
-  function fillScore() {
+  function stopMusic() {
+    if (!trackSource) return;
     const now = ctx.currentTime;
-    // After a main-thread stall, skip missed notes and keep the original downbeat.
-    if (nextTime < now - 0.018) {
-      const missed = Math.ceil((now - nextTime) / sixteenth);
-      nextTime += missed * sixteenth;
-      step += missed;
-    }
-    while (nextTime < now + 0.16) {
-      scoreStep(step, nextTime + swing(step));
-      nextTime += sixteenth;
-      step++;
-    }
-  }
-  function stopBand() {
-    if (!band) return;
-    clearInterval(timer);
-    // Resume at the first unheard step, including notes inside the look-ahead window.
-    while (step > 0 && nextTime - sixteenth + swing(step - 1) > ctx.currentTime) {
-      nextTime -= sixteenth;
-      step--;
-    }
-    retire(band);
-    band = null;
+    trackOffset = (trackOffset + now - trackStart) % trackBuffer.duration;
+    trackFade.gain.setTargetAtTime(0, now, 0.004);
+    trackSource.stop(now + 0.025);
+    trackSource = null;
   }
   function syncMusic() {
     if (!enabled || ctx?.state !== 'running' || scene?.phase !== 'playing') {
-      stopBand();
+      stopMusic();
       return;
     }
-    if (band) return;
-    band = ctx.createGain();
-    band.gain.value = 0.68;
-    band.connect(musicGain);
-    nextTime = ctx.currentTime + 0.025;
-    fillScore();
-    timer = setInterval(fillScore, 32);
+    if (trackSource) return;
+    if (!trackBuffer) {
+      decodeTrack();
+      return;
+    }
+    const source = ctx.createBufferSource(), fade = ctx.createGain();
+    source.buffer = trackBuffer;
+    source.loop = true;
+    source.connect(fade).connect(musicGain);
+    source.onended = () => {
+      source.disconnect();
+      fade.disconnect();
+    };
+    trackStart = ctx.currentTime;
+    fade.gain.setValueAtTime(0, trackStart);
+    fade.gain.setTargetAtTime(0.68, trackStart, 0.005);
+    trackFade = fade;
+    trackSource = source;
+    source.start(trackStart, trackOffset);
   }
   function setScene(state) {
     if (state !== scene) {
-      stopBand();
-      step = 0;
+      stopMusic();
+      trackOffset = 0;
       lastSound.clear();
       if (effectsBus) {
         retire(effectsBus);
@@ -265,7 +290,7 @@ window.Sound = (() => {
     } catch (e) {}
     if (enabled) wake();
     else {
-      stopBand();
+      stopMusic();
       if (effectsBus) {
         retire(effectsBus);
         effectsBus = makeEffectsBus();

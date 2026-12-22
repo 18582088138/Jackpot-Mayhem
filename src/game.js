@@ -6,9 +6,11 @@ window.Game = (() => {
   const { W, H, ox, oy } = World,
     { line, poly, oval, star, box, label, local, ink, cream } = Art;
   const cfg = Catalog,
-    mode = cfg.modes[cfg.active.mode],
+    testMode = cfg.modes[cfg.active.mode],
     character = cfg.characters[cfg.active.character];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const spinDuration = 0.94;
+  const tempHpColors = ['#70e4dc', '#ffcd58', '#c49cfa', '#abdf79'];
   const victoryRules = {
     surviveAndClear: (state) => state.time >= mode.duration && state.bossCount >= mode.bosses.length,
   };
@@ -16,7 +18,7 @@ window.Game = (() => {
     held = { x: 0, y: 0 },
     listeners = new Set(),
     gpu = new PrintRenderer(canvas);
-  let s,
+  let s, mode = testMode, started = false,
     clock = 0,
     previous = 0,
     acc = 0,
@@ -40,7 +42,7 @@ window.Game = (() => {
     let closest = null,
       best = Infinity;
     for (const e of s.enemies) {
-      if (e.dead || exclude?.has(e.id)) continue;
+      if (e.dead || e.rewindUntil || exclude?.has(e.id)) continue;
       const d = (x - e.x) ** 2 + (y - e.y) ** 2;
       if (d < best) {
         best = d;
@@ -49,7 +51,7 @@ window.Game = (() => {
     }
     return closest;
   }
-  function makeEnemy(type, x, y) {
+  function makeEnemy(type, x, y, list = s.enemies) {
     const recipe = cfg.enemies[type],
       boss = !!recipe.relic,
       diff = s.difficulty,
@@ -66,14 +68,14 @@ window.Game = (() => {
       ...stats,
       maxHp: stats.hp,
       spawnWave,
-      r: recipe.radius,
+      r: stats.radius ?? recipe.radius,
       scale,
       boss,
       phase: Math.random() * 6.28,
       stun: 0,
       flash: 0,
       atk: 0,
-      special: boss ? 3.5 : 100,
+      special: boss ? 1.1 : 100,
       wind: 0,
       charge: 0,
       aimX: 0,
@@ -82,8 +84,8 @@ window.Game = (() => {
       ky: 0,
       dead: false,
     };
-    World.confine(e, e.r * 0.55);
-    s.enemies.push(e);
+    if (list === s.enemies) World.confine(e, e.r * 0.55);
+    list.push(e);
     return e;
   }
   function spawn(type, boss = false) {
@@ -104,11 +106,20 @@ window.Game = (() => {
     }
     return e;
   }
-  function reset(difficulty = cfg.active.difficulty) {
+  function reset(difficulty = cfg.active.difficulty, stageId = 'midway') {
     const diff = cfg.difficulties[difficulty] || cfg.difficulties.normal;
+    const stage = ParkStages[stageId];
+    const story = stageId === 'lucky7' ? StoryRun.create() : null;
+    mode = story ? { ...testMode, duration: StoryPark.duration,
+      waveSeconds: StoryPark.duration / testMode.waves.length, bosses: StoryPark.patrols } : testMode;
+    World.setStoryArea?.(story ? 'plaza' : null);
+    const spawnX = ox + stage.offset[0], spawnY = oy + stage.offset[1];
     s = {
+      stageId,
+      story,
       phase: 'ready',
       resumeTo: 'ready',
+      pauseKind: null,
       time: 0,
       wave: 1,
       kills: 0,
@@ -119,28 +130,35 @@ window.Game = (() => {
       need: 5,
       bossCount: 0,
       bossIndex: 0,
-      encounters: mode.bosses.map((slot) => ({ at: slot.at, type: slot.pool ? pick(slot.pool) : slot.type })),
+      encounters: mode.bosses.map((slot, i) => ({
+        at: slot.at,
+        type: stage.bosses?.[i] ?? (slot.pool ? pick(slot.pool) : slot.type),
+      })),
       spins: 0,
+      spinUntil: 0,
+      lastSpin: null,
       spawnIn: 1.8,
       shake: 0,
       kickX: 0, kickY: 0, kickAge: 0,
       stopFrames: 0, lastStop: -1,
       coinRun: 0, lastCoin: -1,
       light: 0,
-      lightX: ox, lightY: oy - 22,
+      lightX: spawnX, lightY: spawnY - 22,
       enemies: [],
       shots: [],
       hazards: [],
+      bossImpact: null,
       drops: [],
       fx: [],
       floaters: [],
       ghosts: [],
       relics: [],
+      souvenirs: [],
       difficulty: diff,
       difficultyId: difficulty,
       player: {
-        x: ox,
-        y: oy,
+        x: spawnX,
+        y: spawnY,
         dx: 0,
         dy: 0,
         face: 1,
@@ -149,12 +167,14 @@ window.Game = (() => {
         speed: character.speed,
         hp: character.health,
         maxHp: character.health,
+        tempHp: 0,
         power: 1,
         haste: 1,
         bonus: BossLoot.bonuses(),
         slow: false,
         magnet: character.magnet,
         invul: 0,
+        flinchX: 0, flinchY: 0,
         dash: 0,
         dashCd: 0,
         dashHit: new Set(),
@@ -168,10 +188,13 @@ window.Game = (() => {
       best: 0,
     };
     try {
-      s.best = Number(localStorage.getItem('jackpot.best') || 0);
+      s.best = Number(localStorage.getItem(story ? 'jackpot.story.best' : 'jackpot.best') || 0);
     } catch (e) {}
-    for (const [type, x, y] of World.map.openingEnemies) makeEnemy(type, ox + x, oy + y);
-    for (const [dx, dy] of World.map.openingCoins) drop('coin', ox + dx, oy + dy);
+    for (const [type, x, y] of World.map.openingEnemies) {
+      const enemy = makeEnemy(type, spawnX + x, spawnY + y);
+      if (story) StoryCombat.decorate(s, enemy, 'mob');
+    }
+    for (const [dx, dy] of World.map.openingCoins) drop('coin', spawnX + dx, spawnY + dy);
     keys.clear();
     held.x = held.y = 0;
     fit();
@@ -214,6 +237,7 @@ window.Game = (() => {
     if (['over', 'won'].includes(s.phase)) return;
     if (s.phase !== 'paused') s.resumeTo = s.phase;
     s.phase = 'paused';
+    s.pauseKind = kind;
     s.player.dashBuffer = 0;
     Sound.setScene(s);
     keys.clear();
@@ -225,12 +249,14 @@ window.Game = (() => {
   function resume() {
     if (s.phase !== 'paused') return;
     s.phase = s.resumeTo;
+    s.pauseKind = null;
     Sound.setScene(s);
     notify('close');
     notify('hud');
     Sound.wake();
   }
   function finish(win) {
+    if (s.phase !== 'playing') return;
     if (win)
       for (const d of s.drops) {
         if (d.type === 'relic' && !d.dead) pickup(d);
@@ -241,7 +267,7 @@ window.Game = (() => {
     held.x = held.y = 0;
     s.best = Math.max(s.best, Math.floor(s.time));
     try {
-      localStorage.setItem('jackpot.best', String(s.best));
+      localStorage.setItem(s.story ? 'jackpot.story.best' : 'jackpot.best', String(s.best));
     } catch (e) {}
     Sound.play(win ? 'reward' : 'defeat');
     notify('hud');
@@ -317,13 +343,28 @@ window.Game = (() => {
     blast: { size: 1.50, color: '#ffa65c', sound: 'heavy' },
     nova: { size: 1.34, color: '#ffce72', sound: 'waveHit' },
     dash: { size: 1.38, color: '#ffae58', sound: 'heavy' },
+    relic: { size: 1.10, color: '#9be2bd', sound: 'orbit' },
   };
   function damage(e, n, kx, ky, style, color = impacts[style].color) {
-    if (e.dead) return;
+    if (e.dead || e.rewindUntil || s.phase !== 'playing') return;
     const p = s.player, hit = impacts[style];
     const heavy = style === 'blast' || style === 'nova' || style === 'dash';
     const angle = kx || ky ? Math.atan2(ky, kx) : Math.atan2(e.y - p.y, e.x - p.x);
     const dx = Math.cos(angle), dy = Math.sin(angle);
+    const opening = e.boss && BossAttacks.exposed(e);
+    if (opening) n *= 1.25;
+    if (e.encoreFloor > 0) {
+      n = Math.min(n, Math.max(0, e.hp - e.encoreFloor));
+      if (n === 0) {
+        if (s.time >= (e.nextDeflect || 0)) {
+          e.nextDeflect = s.time + .24;
+          s.fx.push({ kind: 'contact', style: 'return', x: e.x - dx * e.r * .55, y: e.y - 38,
+            angle, duration: .12, life: .12, size: .88, color: '#b5cce3' });
+          Sound.playAt('rim', e.x, e.y, p, .73);
+        }
+        return;
+      }
+    }
     e.hp -= n;
     e.flash = 0.16;
     e.hitX = dx;
@@ -345,48 +386,86 @@ window.Game = (() => {
       else if (heavy || fatal) hitStop(heavy ? 3 : 1);
     }
     burst(e.x, e.y - 23, '#ffe4a0', 3);
-    float(e.x + dx * 7, e.y - (e.boss ? 81 : 46), Math.round(n), heavy ? '#ffcf84' : '#fff2bd',
-      heavy ? 1.45 : 1, dx * 16);
+    float(e.x + dx * 7, e.y - (e.boss ? 81 : 46), Math.round(n), opening ? '#9ff1ce' : heavy ? '#ffcf84' : '#fff2bd',
+      heavy || opening ? 1.45 : 1, dx * 16);
     Sound.playAt(hit.sound, e.x, e.y, p, style === 'recall' ? 1.2 : 1);
+    if (style !== 'relic' && style !== 'dash') BossLoot.trigger(s, 'hit', nearest, e);
     if (!fatal) return;
+    if (e.grade === 'pursuer') {
+      StoryRun.stall(s, e);
+      float(e.x, e.y - 98, '发条停转', '#ffdf8b');
+      hudDirty = true;
+      return;
+    }
     e.dead = true;
+    if (style !== 'relic') BossLoot.trigger(s, 'kill', nearest, e);
     const fade = e.boss ? 0.37 : 0.22;
     s.fx.push({ kind: 'tear', x: e.x, y: e.y, skin: e.skin, boss: e.boss, dx, dy,
       face: e.x > p.x ? -1 : 1, pose: Math.floor(clock * 4 + e.phase) % 8, duration: fade, life: fade });
     s.kills++;
     Sound.playAt(e.boss ? 'bossBreak' : 'pop', e.x, e.y, s.player);
     burst(e.x, e.y - 19, e.type === 'chip' ? '#7eaa89' : '#df8d64', e.boss ? 26 : 10);
+    if (s.story && StoryRun.defeated(s, e, storyHooks)) {
+      hudDirty = true;
+      return;
+    }
     if (e.boss) {
       s.bossCount++;
       drop('relic', e.x, e.y, e.type);
       for (let i = 0; i < 5; i++)
         drop('coin', e.x + (Math.random() - 0.5) * 48, e.y + (Math.random() - 0.5) * 35);
-      notify('toast', '设施已击破 · 拾取纪念道具');
+      notify('toast', cfg.enemies[e.type].name + '已击破 · ' + cfg.enemies[e.type].relic);
     } else if (Math.random() < mode.coinChance + s.player.bonus.coinChance) drop('coin', e.x, e.y);
     hudDirty = true;
+  }
+  function relicStrike(e, h) {
+    const a = h.kind === 'shot' ? h.angle + (h.returning ? Math.PI : 0) :
+      Math.atan2(e.y - h.y, e.x - h.x);
+    damage(e, h.damage, Math.cos(a) * 45, Math.sin(a) * 45, 'relic');
   }
   function hurt(n, source) {
     const p = s.player;
     if (p.invul > 0 || p.dash > 0) return;
     n = Math.max(1, n - p.bonus.armor);
-    p.hp = Math.max(0, p.hp - n);
+    const healthBefore = p.hp, tempBefore = p.tempHp;
+    Progression.takeDamage(p, n);
     p.invul = 0.85 + p.bonus.grace;
     p.hurtFlash = 0.26;
-    p.hurtAngle = Math.atan2(source.y - p.y, source.x - p.x);
+    p.hurtAngle = source.kind === 'shot' ? source.angle + (source.returning ? 0 : Math.PI) :
+      Math.atan2(source.y - p.y, source.x - p.x);
+    if (source.boss || source.owner) {
+      p.flinchX = -Math.cos(p.hurtAngle) * 110;
+      p.flinchY = -Math.sin(p.hurtAngle) * 110;
+    }
     kickCamera(p.x - source.x || 0.01, p.y - source.y, 6);
     hitStop(3);
     if (p.hp > 0) Sound.play('hurt');
     burst(p.x, p.y - 31, '#ef8369', 7);
-    float(p.x, p.y - 73, '−' + Math.round(n), '#ffac88');
+    const absorbed = tempBefore - p.tempHp, lost = healthBefore - p.hp;
+    if (absorbed > 0) float(p.x - (lost ? 16 : 0), p.y - 73, '−' + Math.round(absorbed * 10) / 10, tempHpColors[0]);
+    if (lost > 0) float(p.x + (absorbed ? 16 : 0), p.y - 73, '−' + Math.round(lost * 10) / 10, '#ffac88');
     if (p.hp <= 0) finish(false);
-    else hudDirty = true;
+    else {
+      BossLoot.trigger(s, 'hurt', nearest);
+      hudDirty = true;
+    }
+  }
+  function announceLevelUp() {
+    Sound.play('level');
+    if (!s.fx.some((f) => f.kind === 'prize' && f.relic))
+      s.fx.push({ kind: 'prize', duration: 0.78, life: 0.78 });
+    burst(s.player.x, s.player.y - 30, '#fff0aa', 15);
+    notify('toast', '等级 ' + s.level + ' · 生命与攻击提升');
   }
   function pickup(d) {
+    if (d.dead) return;
     const p = s.player;
-    if (d.type === 'relic') {
+    if (s.story && (d.type === 'seven' || d.type === 'chest')) {
+      StoryRun.collect(s, d, storyHooks);
+    } else if (d.type === 'relic') {
       const recipe = cfg.enemies[d.extra];
       s.relics.push(recipe.relic);
-      BossLoot.apply(s, recipe);
+      BossLoot.apply(s, recipe, d.extra);
       Sound.play('relic');
       notify('relic', recipe.relic + ' · ' + BossLoot.describe(recipe));
       s.fx.push({ kind: 'prize', relic: d.extra, duration: 1.05, life: 1.05 });
@@ -394,8 +473,8 @@ window.Game = (() => {
     } else {
       s.coins++;
       s.totalCoins++;
-      s.xp += 1 + p.bonus.coinXp;
-      p.hp = Math.min(p.maxHp, p.hp + p.bonus.coinHeal);
+      BossLoot.trigger(s, 'coin', nearest);
+      Progression.restoreHealth(p, p.bonus.coinHeal);
       const chained = s.time - s.lastCoin < 0.42;
       s.coinRun = chained ? s.coinRun + 1 : 1;
       s.lastCoin = s.time;
@@ -405,24 +484,14 @@ window.Game = (() => {
         existing.tile = numberTile('+' + s.coinRun, '#ffe475');
         Object.assign(existing, { x: p.x + 19, y: p.y - 37, life: 0.73 });
       } else float(p.x + 19, p.y - 37, '+' + s.coinRun, '#ffe475').coin = true;
-      if (s.xp >= s.need) {
-        s.xp -= s.need;
-        s.level++;
-        s.need = 4 + s.level * 2;
-        p.maxHp += 8;
-        p.hp = Math.min(p.maxHp, p.hp + 23);
-        p.power += 0.08;
-        Sound.play('level');
-        if (!s.fx.some((f) => f.kind === 'prize' && f.relic))
-          s.fx.push({ kind: 'prize', duration: 0.78, life: 0.78 });
-        burst(p.x, p.y - 30, '#fff0aa', 15);
-        notify('toast', '等级 ' + s.level + ' · 生命与攻击提升');
-      } else if (s.coins === mode.spinCost) notify('toast', '硬币已集满 · 按 B 打开摇奖机');
+      if (Progression.gainExperience(s, 1 + p.bonus.coinXp)) announceLevelUp();
+      else if (s.coins === (s.story ? StoryJackpot.cost(s) : mode.spinCost)) notify('toast', '硬币已集满 · 按 B 摇奖');
     }
     d.dead = true;
     hudDirty = true;
   }
   function prizePool() {
+    if (s.story) return StoryJackpot.pool(s);
     const equipped = Object.keys(s.weapons);
     const newWeapons = equipped.length < mode.weaponSlots
       ? Object.keys(cfg.weapons).filter((id) => !s.weapons[id])
@@ -434,8 +503,8 @@ window.Game = (() => {
       boosts: guaranteedWeapon ? [] : ['heart', 'seven', 'coin'],
     };
   }
-  function drawPrize() {
-    if (s.coins < mode.spinCost || s.phase !== 'paused') return null;
+  function drawTestPrize() {
+    if (s.coins < mode.spinCost) return null;
     const { newWeapons, upgrades, boosts } = prizePool();
     s.coins -= mode.spinCost;
     s.spins++;
@@ -454,15 +523,19 @@ window.Game = (() => {
       const before = Progression.weapon(id, s.weapons[id] - 1);
       reward = {
         icon: id,
-        name: cfg.weapons[id].name + ' Lv.' + s.weapons[id],
-        detail: '伤害 ' + before.damage + ' → ' + stats.damage + '，间隔 ' + before.cooldown + ' → ' + stats.cooldown + ' 秒。' + Art.weaponFinish(id, stats.level) + '。',
+        fromLevel: before.level,
+        toLevel: stats.level,
+        name: Art.weaponFinish(id,stats.level) + ' Lv.' + stats.level,
+        detail: cfg.weapons[id].name + '进化。伤害 ' + before.damage + ' → ' + stats.damage + '，间隔 ' + before.cooldown + ' → ' + stats.cooldown + ' 秒。',
       };
     } else {
       const id = pick(boosts);
       if (id === 'heart') {
         p.maxHp += 20;
-        p.hp = Math.min(p.maxHp, p.hp + 50);
-        reward = { icon: id, name: '红心补给', detail: '生命上限 +20，立即恢复 50 点生命。' };
+        const overflow = Progression.restoreHealth(p, 50);
+        const detail = overflow ? '回复 ' + Number((50 - overflow).toFixed(1)) + ' 点生命，临时生命 +' +
+          Number(overflow.toFixed(1)) + '。' : '立即恢复 50 点生命。';
+        reward = { icon: id, name: '红心补给', detail: '生命上限 +20，' + detail };
       } else if (id === 'seven') {
         p.power += 0.2;
         reward = { icon: id, name: '幸运火力', detail: '基础攻击倍率 +20 个百分点。' };
@@ -472,8 +545,31 @@ window.Game = (() => {
         reward = { icon: id, name: '招财发条', detail: '移动速度 +12，拾取半径 +15。' };
       }
     }
+    return reward;
+  }
+  // Game.spin() is the keyboard/touch entry. A successful draw emits 'spin'
+  // with the reward after publishing lastSpin and spinUntil (simulation seconds).
+  function spin() {
+    if (s?.phase !== 'playing' || s.time < s.spinUntil) return null;
+    const reward = s.story ? StoryJackpot.draw(s) : drawTestPrize();
+    if (!reward) return null;
+    s.spinUntil = s.time + spinDuration;
+    s.lastSpin = reward;
     Sound.play('spin');
+    notify('spin', reward);
+    if (reward.levelsGained) announceLevelUp();
     notify('hud');
+    return reward;
+  }
+  // Legacy bag simulations can settle successive purchases with the clock paused.
+  function drawPrize() {
+    if (s?.phase !== 'paused' || s.pauseKind !== 'bag' || s.time < s.spinUntil) return null;
+    const reward = s.story ? StoryJackpot.draw(s) : drawTestPrize();
+    if (reward) {
+      Sound.play('spin');
+      if (reward.levelsGained) announceLevelUp();
+      notify('hud');
+    }
     return reward;
   }
   function direction() {
@@ -506,6 +602,8 @@ window.Game = (() => {
     p.dy = y / d;
     if (Math.abs(p.dx) > 0.08) p.face = p.dx < 0 ? -1 : 1;
     p.dash = 0.185;
+    p.flinchX = p.flinchY = 0;
+    BossLoot.trigger(s, 'dash', nearest);
     p.dashBuffer = 0;
     p.invul = Math.max(p.invul, 0.23);
     p.dashCd = Math.max(0.5, 2.8 - p.bonus.dashCut);
@@ -530,6 +628,7 @@ window.Game = (() => {
       lob,
       turnAt: stats.style === 'return' ? stats.reach / speed : 0,
       returning: false,
+      hitRadius: stats.hitRadius ?? 8,
       flight,
       life: flight,
       age: 0,
@@ -631,13 +730,13 @@ window.Game = (() => {
         const launchSound = def.style === 'blast' ? 'lob' : def.style === 'return' ? 'return' : 'shot';
         s.fx.push({ kind: 'release', x: p.x, y: p.y - 22, angle: aim, style: def.style, life: 0.13 });
         Sound.play(launchSound, (target.x - p.x) / 500);
-        const count = def.count ?? 1, spread = def.spread ?? 0.14;
-        for (let i = 0; i < count; i++) projectile(id, stats, target, (i - (count - 1) / 2) * spread);
-        if (def.style === 'projectile') {
-          if (stats.count > count) projectile(id, stats, target, ((count + 1) / 2) * spread);
-          if (stats.count > count + 1) projectile(id, stats, target, -((count + 1) / 2) * spread);
-          if (id === 'cards' && p.bonus.extraCard) projectile(id, stats, target, l >= 5 ? 0.27 : -0.14);
+        const baseCount = def.count ?? 1, spread = def.spread ?? 0.14;
+        for (let i = 0; i < baseCount; i++) projectile(id, stats, target, (i - (baseCount - 1) / 2) * spread);
+        for (let i = 0; i < stats.count - baseCount; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          projectile(id, stats, target, side * ((baseCount + 1) / 2 + Math.floor(i / 2)) * spread);
         }
+        if (id === 'cards' && p.bonus.extraCard) projectile(id, stats, target, l >= 5 ? 0.27 : -0.14);
       }
       s.cooldowns[id] = stats.cooldown / p.haste;
     }
@@ -646,7 +745,7 @@ window.Game = (() => {
       for (const e of s.enemies) {
         if (e.dead) continue;
         for (const o of orbit) {
-          if (e.dead || (e.orbitHits?.[o.id] ?? 0) > s.time) continue;
+          if (e.dead || e.rewindUntil || (e.orbitHits?.[o.id] ?? 0) > s.time) continue;
           if (Math.hypot(e.x - o.x, e.y - 17 - o.y) < e.r + 12) {
             damage(e, o.power, Math.cos(o.tangent) * 70, Math.sin(o.tangent) * 70, 'orbit');
             e.orbitHits ??= {};
@@ -684,8 +783,8 @@ window.Game = (() => {
         continue;
       }
       for (const e of s.enemies) {
-        if (e.dead || b.hit.has(e.id)) continue;
-        if (Math.hypot(e.x - b.x, e.y - 20 - b.y) < e.r + 8) {
+        if (e.dead || e.rewindUntil || b.hit.has(e.id)) continue;
+        if (Math.hypot(e.x - b.x, e.y - 20 - b.y) < e.r + (b.hitRadius ?? 8)) {
           b.hit.add(e.id);
           damage(e, b.power, b.vx * 0.24, b.vy * 0.24, b.returning ? 'recall' : def.style);
           if (!b.turnAt && --b.pierce <= 0) {
@@ -697,64 +796,15 @@ window.Game = (() => {
     }
     s.shots = s.shots.filter((b) => b.life > 0);
   }
-  function actBoss(e, dt, dx, dy, d) {
-    if (e.wind > 0) {
-      e.wind -= dt;
-      if (e.wind <= 0) {
-        if (e.pattern === 'charge' || e.pattern === 'bumper') {
-          e.charge = 0.52;
-        } else if (!BossAttacks.patterns[e.pattern]) {
-          const n = e.pattern === 'barrage' ? 12 : 8;
-          for (let j = 0; j < n; j++) {
-            const a = (j * Math.PI * 2) / n + Math.atan2(dy, dx);
-            s.hazards.push({
-              x: e.x,
-              y: e.y,
-              kind: 'shot',
-              owner: e,
-              angle: a,
-              speed: 94,
-              r: 8,
-              damage: e.skillDamage,
-              life: 3.4,
-              age: 0,
-            });
-          }
-          Sound.playAt('blast', e.x, e.y, s.player);
-        }
-      }
-      return true;
-    }
-    if (e.charge > 0) {
-      e.charge -= dt;
-      e.x += e.aimX * 350 * dt;
-      e.y += e.aimY * 350 * dt;
-      World.confine(e, e.r * 0.42);
-      if (e.charge <= 0 && e.again) {
-        e.again = false;
-        Sound.playAt('warning', e.x, e.y, s.player);
-        BossAttacks.aimCharge(e, s.player);
-      }
-      return true;
-    }
-    e.special -= dt;
-    if (e.special <= 0) {
-      e.special = e.skillInterval;
-      Sound.playAt('warning', e.x, e.y, s.player);
-      if (BossAttacks.patterns[e.pattern]) {
-        BossAttacks.cast(s, e);
-        return true;
-      }
-      e.wind = 0.72;
-      e.aimX = dx / (d || 1);
-      e.aimY = dy / (d || 1);
-    }
-    return false;
-  }
   function step(dt) {
     if (s.phase !== 'playing') return;
     const p = s.player;
     s.time += dt;
+    if (s.story && s.time >= mode.duration) {
+      s.time = mode.duration;
+      finish(false);
+      return;
+    }
     s.wave = Progression.waveAt(mode, s.time);
     const wave = mode.waves[s.wave - 1];
     s.light = Math.max(0, s.light - dt * 3);
@@ -789,10 +839,14 @@ window.Game = (() => {
       p.y += dy * speed * dt;
       p.step += dt * (dx || dy ? 12 : 2);
     }
+    p.x += p.flinchX * dt;
+    p.y += p.flinchY * dt;
+    p.flinchX *= Math.exp(-12 * dt);
+    p.flinchY *= Math.exp(-12 * dt);
     World.confine(p, 9);
     if (isDash)
       for (const e of s.enemies) {
-        if (e.dead || p.dashHit.has(e.id)) continue;
+        if (e.dead || e.rewindUntil || p.dashHit.has(e.id)) continue;
         const lx = p.x - oldX,
           ly = p.y - oldY,
           ratio = limit(((e.x - oldX) * lx + (e.y - oldY) * ly) / (lx * lx + ly * ly || 1), 0, 1);
@@ -801,19 +855,25 @@ window.Game = (() => {
           damage(e, (42 + p.bonus.dashDamage) * p.power, p.dx * 195, p.dy * 195, 'dash');
         }
       }
-    if (s.time < mode.duration) {
+    if (s.phase !== 'playing') return;
+    if (s.story) StoryRun.tick(s, storyHooks);
+    if (s.time < mode.duration && (!s.story || s.story.area === 'plaza')) {
       s.spawnIn -= dt;
       if (s.spawnIn <= 0 && s.enemies.length < wave.cap) {
         const count = Math.min(wave.count, wave.cap - s.enemies.length);
-        for (let j = 0; j < count; j++) spawn(pick(World.map.inhabitants));
+        for (let j = 0; j < count; j++) {
+          const enemy = spawn(pick(World.map.inhabitants));
+          if (s.story) StoryCombat.decorate(s, enemy, 'mob');
+        }
         s.spawnIn = wave.interval / s.difficulty.population;
       }
     }
-    if (s.bossIndex < s.encounters.length && s.time >= s.encounters[s.bossIndex].at) {
+    if (!s.story && s.bossIndex < s.encounters.length && s.time >= s.encounters[s.bossIndex].at) {
       spawn(s.encounters[s.bossIndex].type, true);
       s.bossIndex++;
     }
     weapons(dt);
+    if (s.phase !== 'playing') return;
     for (const e of s.enemies) {
       if (e.dead) continue;
       e.flash = Math.max(0, e.flash - dt);
@@ -822,10 +882,18 @@ window.Game = (() => {
       const ex = p.x - e.x,
         ey = p.y - e.y,
         d = Math.hypot(ex, ey) || 1;
-      if (!e.boss || !actBoss(e, dt, ex, ey, d)) {
+      e.syrup = Math.max(0, (e.syrup || 0) - dt);
+      if (e.rewindUntil && StoryRun.rewinding(s, e)) continue;
+      if (e.entryDelay > 0) {
+        e.entryDelay = Math.max(0, e.entryDelay - dt);
+        continue;
+      }
+      const scripted = s.story && StoryCombat.step(s, e, dt, hurt);
+      if (!scripted && e.boss) BossAttacks.stepBoss(s, e, dt, hurt);
+      else if (!scripted) {
         const vx = ex / d,
           vy = ey / d;
-        const walk = e.stun > 0 ? 0 : e.speed;
+        const walk = e.stun > 0 ? 0 : e.speed * (e.syrup > 0 ? .6 : 1);
         e.x += (vx * walk + e.kx) * dt;
         e.y += (vy * walk + e.ky) * dt;
         // A light tangent steering term lets enemies walk around the attraction footprint.
@@ -841,7 +909,8 @@ window.Game = (() => {
       }
       e.kx *= Math.exp(-8 * dt);
       e.ky *= Math.exp(-8 * dt);
-      if (d < e.r + 12 && e.atk <= 0 && e.stun <= 0) {
+      if (s.phase !== 'playing') return;
+      if (!e.boss && d < e.r + 12 && e.atk <= 0 && e.stun <= 0) {
         e.atk = 0.72;
         hurt(e.damage, e);
         if (s.phase !== 'playing') return;
@@ -878,13 +947,25 @@ window.Game = (() => {
       grid.get(k).push(e);
     }
     p.slow = false;
+    BossLoot.trigger(s, 'time', nearest);
     for (const h of s.hazards) {
-      h.done = !BossAttacks.advance(s, h, dt, hurt, makeEnemy, wave.cap);
+      if (h.owner.rewindUntil) { h.done = true; continue; }
+      h.done = !BossAttacks.advance(s, h, dt, hurt, makeEnemy, wave.cap, relicStrike);
       if (s.phase !== 'playing') return;
     }
     s.hazards = s.hazards.filter((h) => !h.done);
+    if (s.bossImpact) {
+      const { x, y, power } = s.bossImpact;
+      kickCamera(p.x - x, p.y - y || .01, power);
+      pulseAt(x, y, power * .15);
+      s.bossImpact = null;
+    }
     for (const d of s.drops) {
       d.age += dt;
+      if (d.type === 'seven' || d.type === 'chest') {
+        if (d.age >= 0.45 && dist(d, p) < 25) pickup(d);
+        continue;
+      }
       const dd = dist(d, p),
         r = d.type === 'relic' ? 104 : p.magnet;
       if (dd < r || d.pull > 0) {
@@ -916,7 +997,7 @@ window.Game = (() => {
     s.floaters = s.floaters.filter((f) => f.life > 0);
     for (const g of s.ghosts) g.life -= dt;
     s.ghosts = s.ghosts.filter((g) => g.life > 0);
-    if (victoryRules[mode.victory](s)) finish(true);
+    if (!s.story && victoryRules[mode.victory](s)) finish(true);
     const follow = 1 - Math.exp(-dt * 8);
     cam.x += (limit(p.x - logicalWidth * 0.5, 0, W - logicalWidth) - cam.x) * follow;
     cam.y += (limit(p.y - logicalHeight * 0.52, 0, H - logicalHeight) - cam.y) * follow;
@@ -942,7 +1023,7 @@ window.Game = (() => {
       Art.actor(ctx, character.skin, 0, 0, scale, pose, flip, e.hurtFlash * 2.6);
       ctx.restore();
       ctx.globalAlpha = 1;
-      const my = e.y - 84;
+      const my = e.y - 95;
       box(ctx, e.x - 12, my - 12, 24, 13, 3, '#3a4136', '#fce7a4', 1.4);
       label(ctx, 'P1', e.x, my - 5, 9, '#ffe99e', null, 'Arial');
       poly(
@@ -957,14 +1038,46 @@ window.Game = (() => {
       );
       box(ctx, e.x - 16, e.y + 9, 32, 5, 2, '#42483a', '#fff0bf', 1);
       if (e.hp > 0) box(ctx, e.x - 14.5, e.y + 10.2, (29 * e.hp) / e.maxHp, 2.4, 1, '#9ad092', null);
+      if (e.tempHp > 0) {
+        const layers = Math.ceil(e.tempHp / e.maxHp);
+        const top = (e.tempHp - (layers - 1) * e.maxHp) / e.maxHp;
+        const color = tempHpColors[(layers - 1) % tempHpColors.length];
+        if (layers > 1) {
+          box(ctx, e.x - 14.5, e.y + 10.2, 29, 2.4, 1, tempHpColors[(layers - 2) % tempHpColors.length], null);
+        }
+        box(ctx, e.x - 14.5, e.y + 10.2, 29 * top, 2.4, 1, color, null);
+        label(ctx, '×' + layers, e.x + 27, e.y + 11.4, 9, color, ink, 'Arial');
+      }
     } else {
       const recoil = (e.flash / 0.16) ** 2;
       ctx.save();
       ctx.translate(e.x + (e.hitX || 0) * recoil * 3, e.y + (e.hitY || 0) * recoil * 3);
+      if (e.rewindUntil) {
+        const progress = limit(1 - (e.rewindUntil - s.time) / 3, 0, 1);
+        label(ctx, '上发条', 0, -97, 12, '#ffe1a3', ink);
+        box(ctx, -22, -86, 44, 5, 2, '#503e37', cream, 1);
+        if (progress > 0) box(ctx, -21, -85, 42 * progress, 3, 1, '#efb65d', null);
+        ctx.rotate(-.11);
+      }
+      if (e.entryDelay > 0) {
+        oval(ctx, 0, 1, e.r + 7, 7, '#efd37966', '#ffe6a2', 2);
+        ctx.globalAlpha *= .45;
+      }
+      if (e.boss) {
+        const load = e.wind > 0 ? 1 - e.wind / e.windTotal : 0;
+        const snap = (e.release || 0) / .20;
+        ctx.rotate((e.aimX || 0) * (.16 * snap - .11 * load));
+        ctx.scale(1 + load * .14 - snap * .07, 1 - load * .16 + snap * .10);
+      }
       ctx.rotate((e.hitX || 0) * recoil * (e.boss ? 0.065 : 0.20));
       ctx.scale(1 + recoil * 0.12, 1 - recoil * 0.11);
+      if (e.grade) StoryCombat.pose(ctx, s, e);
       Art.actor(ctx, e.skin, 0, 0, scale, pose, flip, recoil * 0.93);
       ctx.restore();
+      if (e.grade) StoryCombat.drawActor(ctx, e, flip);
+      if (e.boss && BossAttacks.exposed(e)) {
+        oval(ctx, e.x, e.y + 1, e.r, 8, null, '#a7f3d1', 2);
+      }
       if (e.hp < e.maxHp && !e.boss) {
         const x = Math.round(e.x) - 12,
           y = Math.round(e.y) + 6;
@@ -993,15 +1106,19 @@ window.Game = (() => {
         if (d.pull) CombatArt.trail(ctx, d.x, d.y - 11, d.angle, Math.min(33, d.pull * 150), 6, '#fff0a9ca');
         const bounce = d.fresh && d.age < 0.30 ? 16 * Math.sin(Math.PI * d.age / 0.30) : 0;
         World.token(ctx, d.x, d.y, t + d.phase, 1, bounce);
-      } else CombatArt.beacon(ctx, d, t);
+      } else if (d.type === 'seven' || d.type === 'chest') StoryPrizes.draw(ctx, d, t);
+      else CombatArt.beacon(ctx, d, t);
     }
     for (const e of s.enemies) {
       if (e.wind > 0) {
         ctx.save();
-        ctx.globalAlpha = 0.24 + 0.24 * Math.sin(t * 20) ** 2;
-        oval(ctx, e.x, e.y, 52, 25, '#e26242', '#c75b40', 2);
+        ctx.globalAlpha = 0.68 + 0.2 * Math.sin(t * 20) ** 2;
+        oval(ctx, e.x, e.y, 52, 25, '#e2624260', '#ffba7c', 2.3);
         if (e.pattern === 'charge' || e.pattern === 'bumper') {
-          line(ctx, 'M' + e.x + ' ' + e.y + 'l' + e.aimX * 182 + ' ' + e.aimY * 182, '#dd583d', 30);
+          const track = 'M' + e.x + ' ' + e.y + 'l' + e.aimX * 182 + ' ' + e.aimY * 182;
+          line(ctx, track, '#e262426e', 30);
+          ctx.setLineDash([8, 5]);
+          line(ctx, track, '#ffc386', 2.2);
         }
         ctx.restore();
       }
@@ -1028,10 +1145,7 @@ window.Game = (() => {
     for (const o of orbs()) {
       CombatArt.trail(ctx, o.x, o.y, o.tangent, 23, 4, '#d2e5acbf');
       local(ctx, o.x, o.y, 0.48, t * 2, () => {
-        if (o.id !== 'orbit' || o.level > 1) return ctx.drawImage(Art.symbolTile(o.id, o.level), -40, -40, 80, 80);
-        oval(ctx, 0, 0, 17, 17, '#73a38a', ink, 3);
-        oval(ctx, 0, 0, 12, 12, null, cream, 2);
-        star(ctx, 0, 0, 7, '#f4cf71', null);
+        ctx.drawImage(Art.symbolTile(o.id, o.level), -40, -40, 80, 80);
       });
     }
     for (const b of s.shots) {
@@ -1042,21 +1156,8 @@ window.Game = (() => {
       if (!b.lob) CombatArt.trail(ctx, 0, 0, Math.atan2(b.vy, b.vx),
         Math.min(32 + 3 * (b.level - 1), b.age * 360), 5 + (b.level - 1) * .4, b.returning ? '#c9ebd9bf' : '#fff1b6c9');
       ctx.rotate(b.rot);
-      if ((b.id !== 'cards' && b.id !== 'dice') || b.level > 1) {
-        const size = (b.lob || b.turnAt ? 44 : 34) + (b.level - 1);
-        ctx.drawImage(Art.symbolTile(b.id, b.level), -size / 2, -size / 2, size, size);
-      } else if (!b.lob) {
-        box(ctx, -6, -9, 12, 18, 2, cream, ink, 1.5);
-        Art.suit(ctx, 0, 0, 0.38, 'heart');
-      } else {
-        box(ctx, -8, -8, 16, 16, 3, '#edaf79', ink, 2);
-        for (const [x, y] of [
-          [-4, -4],
-          [0, 0],
-          [4, 4],
-        ])
-          oval(ctx, x, y, 1.7, 1.7, ink, null);
-      }
+      const size = (b.lob || b.turnAt ? 44 : 34) + b.level - 1;
+      ctx.drawImage(Art.symbolTile(b.id, b.level), -size / 2, -size / 2, size, size);
       ctx.restore();
     }
     for (const h of s.hazards) if (h.kind === 'shot' && h.age >= 0) BossAttacks.draw(ctx, h);
@@ -1065,6 +1166,7 @@ window.Game = (() => {
       ctx.save();
       ctx.globalAlpha = Math.min(1, f.life * 3.3);
       if (f.kind === 'contact') CombatArt.contact(ctx, f);
+      else if (f.kind === 'bossBeat') BossAttacks.drawBeat(ctx, f);
       else if (f.kind === 'release') CombatArt.release(ctx, f);
       else if (f.kind === 'windup') {
         const drawBack = 1 - f.life / 0.11;
@@ -1174,9 +1276,12 @@ window.Game = (() => {
       if (s.phase === 'playing') keys.add(code);
     } else keys.delete(code);
   }
-  function start() {
-    reset();
+  function start(difficulty, stageId) {
+    reset(difficulty, stageId);
+    if (started) return;
+    started = true;
     new ResizeObserver(() => {
+      if (!viewport.clientWidth) return;
       fit();
       render(clock);
     }).observe(viewport);
@@ -1199,6 +1304,7 @@ window.Game = (() => {
       enemies: s.enemies.length,
     };
   }
+  const storyHooks = { makeEnemy, drop, pickup, finish, notify, fit };
   return {
     victoryRules,
     start,
@@ -1208,7 +1314,11 @@ window.Game = (() => {
     resume,
     dash,
     prizePool,
+    spin,
+    spinDuration,
     drawPrize,
+    storyAction: () => !!s?.story && StoryRun.action(s, storyHooks),
+    storyPrompt: () => s?.story ? StoryRun.prompt(s) : '',
     setKey,
     held,
     keys,

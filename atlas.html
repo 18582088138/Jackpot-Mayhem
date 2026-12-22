@@ -27,6 +27,67 @@
         </div>
         <canvas id="cover-art" width="1200" height="570" aria-hidden="true"></canvas>
       </section>
+      <details class="night-guide">
+        <summary><small>剧情设定</small> 最后一位游客 · 幸运 7 巡游</summary>
+        <div class="night-guide-body">
+          <figure>
+            <a href="docs/lucky-seven-map.png" aria-label="查看五馆巡游图原图">
+              <img src="docs/lucky-seven-map.png" width="1800" height="1188" loading="lazy"
+                alt="五条步道从中央报幕亭通向西北的云顶留影馆、北面的焦糖锅炉房、东北的牵线大戏院、西南的纸船夜港和东南的偏心轮盘宫。" />
+            </a>
+            <figcaption><a href="docs/lucky-seven-map.png">查看原图 ↗</a></figcaption>
+          </figure>
+          <div class="night-notes">
+            <h2>出口还亮着「1」。</h2>
+            <p>闭园铃已经响了。角子小子从广播亭接住半张职工票，上面写着「安可，报幕员」。从乐园开张那天起，就没人替他打过离园孔。</p>
+            <p>这趟夜班巡游全程三十分钟。五位馆主各守一只出奖匣，击败他们，会掉出宝箱或红珐琅「幸运 7」。收下字片的瞬间，馆主便换上第二形态，一路追出馆门。躲进下一馆时，别忘了回头看看谁守在门外。</p>
+            <p>领队机台的上排原本就亮着。前两枚字片依次提起中排和下排的卷帘。第三枚接通两条斜线时，广场上的头奖摇杆也会弹起。今晚，角子小子打算亲口念一次报幕员的名字。</p>
+            <details>
+              <summary>机台内盖 · 三排卷帘</summary>
+              <p>战斗中按 B 即可摇奖。第一次花 1 币，以后每摇一次费用加 1。切换字片数量，可以用同一个停盘比较四档中奖线。</p>
+              <label class="line-control">持有的幸运 7
+                <select id="story-seven-count">
+                  <option value="0">0 枚</option><option value="1">1 枚</option>
+                  <option value="2">2 枚</option><option value="3">3 枚</option>
+                </select>
+              </label>
+              <canvas id="story-reels" width="510" height="300" role="img" aria-label="上排已开启的三轴角子机"></canvas>
+              <p id="story-pay-result" aria-live="polite">开局上排就能判奖。</p>
+              <p>在已接通的线上连出三个相同图案即可得奖。三颗红心治疗 30 点，溢出治疗存入可叠层的临时血条。扑克牌给武器，铃铛给本局增益。多线同时命中只发一份奖。所有有效线都没连中时，获得 1 点角色经验。</p>
+            </details>
+            <details>
+              <summary>夜班名册 · 五种怪客</summary>
+              <p>小怪听开场铃成群涌来，戴袖章的精英怪会领队变阵。广场钟一到排定的时刻，小 Boss 就会出来巡场。大 Boss 则各守一馆，第一形态败退后交出奖品，遇到被取走的幸运 7 才启动追逐形态。三扇窗全亮后，拉动中央摇杆，最终 Boss 安可先生才会登台。</p>
+            </details>
+            <h3>领队的场馆笔记</h3>
+            <details>
+              <summary>云顶留影馆</summary>
+              <p>摩天轮的取相吊舱直达暗房。镜头盖仔、胶片尺蠖、闪光灯童抢着入镜。职工合照里空着一把椅子，椅背上搭着报幕员的领结。</p>
+              <a href="#boss-film">馆主图鉴 · 倒片放映师 ↗</a>
+            </details>
+            <details>
+              <summary>焦糖锅炉房</summary>
+              <p>推车后的货梯只运空桶。硬壳豆丁在秤台上乱蹦，纸桶搬运工挤作一排，糖丝卷工正拉紧细线。订单夹里还有一张「广播亭，一份，少放盐」。</p>
+              <a href="#boss-popcorn">馆主图鉴 · 爆米花伯爵 ↗</a>
+            </details>
+            <details>
+              <summary>牵线大戏院</summary>
+              <p>掀开绣着手套的侧帘，线轴跑腿、白手套场务和牌九替身就会从剧务口排队涌来。观众都走了，座椅下的拍手器还在替他们鼓掌。</p>
+              <a href="#boss-puppet">馆主图鉴 · 提线剧团长 ↗</a>
+            </details>
+            <details>
+              <summary>纸船夜港</summary>
+              <p>鸭船池西岸的浮桥通往夜班船坞。泳圈水手从船棚滚出来，桨叶鱼跃过纸浪，票纸螃蟹横着上岸。最小的黄船挂着一盏员工接送灯。</p>
+              <a href="#boss-duck">馆主图鉴 · 发条鸭船长 ↗</a>
+            </details>
+            <details>
+              <summary>偏心轮盘宫</summary>
+              <p>黄铜小门后藏着三层环廊。筹码跑腿与方骰跟班在环间穿梭，举长柄的刮板侍者守着落珠碗。盘底压着每一年的头奖合影。</p>
+              <a href="#boss-roulette">馆主图鉴 · 旋风轮盘 ↗</a>
+            </details>
+          </div>
+        </div>
+      </details>
       <section class="collection" id="collection" aria-labelledby="collection-title">
         <div class="index-head">
           <div class="index-title">
@@ -72,15 +133,24 @@
       </div>
     </dialog>
     <script src="data/catalog.js"></script>
+    <script src="data/story-park.js"></script>
+    <script src="src/evolution.js"></script>
     <script src="src/progression.js"></script>
     <script src="data/tokens.js"></script>
     <script src="src/art.js"></script>
+    <script src="src/story-prizes.js"></script>
+    <script src="src/story-actors.js"></script>
     <script src="src/weapon-art.js"></script>
+    <script src="src/evolution-art.js"></script>
+    <script src="src/mob-forms.js"></script>
     <script src="src/scenery.js"></script>
     <script src="src/boss-art.js"></script>
     <script src="src/boss-loot.js"></script>
     <script src="src/atlas-records.js"></script>
     <script src="src/atlas-art.js"></script>
+    <script src="src/story-jackpot.js"></script>
+    <script src="src/story-ui.js"></script>
+    <script src="src/atlas-story.js"></script>
     <script src="src/atlas.js"></script>
   </body>
 </html>

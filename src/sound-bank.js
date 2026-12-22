@@ -84,6 +84,22 @@ window.makeSoundBank = function (ctx) {
   sample('clink', 0.29, (t) => sine(806 * t) * decay(t, 0.074) +
     0.45 * sine(2017 * t) * decay(t, 0.037) + 0.21 * sine(3203 * t) * decay(t, 0.015));
   sample('tick', 0.055, (t) => sine(1140 * t) * decay(t, 0.005) + paper() * decay(t, 0.010));
+  sample('pawl', 0.105, (t) => {
+    const rebound = Math.max(0, t - 0.017);
+    return 0.80 * sweep(t, 1260, 480, 0.006) * decay(t, 0.009) +
+      0.74 * grit() * decay(t, 0.006) + 0.39 * sine(860 * rebound) * decay(rebound, 0.021);
+  });
+  // A spiral spring winds faster with each tooth, then settles on a lower locking pawl.
+  sample('windup', 0.38, (t) => {
+    const cycles = 12 * t + 40 * t * t;
+    const toothAge = (cycles % 1) / (12 + 80 * t);
+    const scrape = (paper() + 0.38 * sine(1330 * t)) * decay(toothAge, 0.006);
+    const latch = Math.max(0, t - 0.295);
+    return t < 0.295 ? scrape * (0.58 + t) : sweep(latch, 470, 132, 0.012) * decay(latch, 0.022);
+  });
+  sample('stageBell', 0.79, (t) => sine(392 * t) * decay(t, 0.21) +
+    0.63 * sine(936 * t) * decay(t, 0.12) + 0.29 * sine(1191 * t) * decay(t, 0.17) +
+    0.12 * sine(2109 * t) * decay(t, 0.036));
   sample('alarm', 0.33, (t) => {
     const p = 155 * t + 1.4 * (1 - decay(t, 0.039));
     return (sine(p) + 0.48 * sine(2 * p) + 0.27 * sine(3.02 * p)) * decay(t, 0.090);

@@ -199,6 +199,7 @@
       boss = e.group === 'boss';
     const mode = Catalog.modes[Catalog.active.mode],
       canvas = plate.querySelector('canvas');
+    const route = weapon ? Evolution.weapons[e.id] : Evolution.mobs[e.skin];
     let rank = e.spawnWave ?? 1,
       difficulty = Catalog.active.difficulty;
     const panel = element('div', 'progress-panel'),
@@ -223,7 +224,17 @@
       buttons.setAttribute('aria-label', weapon ? '选择武器等级' : '选择登场波次');
       const count = weapon ? Progression.maxLevel : mode.waves.length;
       for (let i = 1; i <= count; i++) {
-        const button = element('button', null, weapon ? 'Lv.' + i : '第 ' + i + ' 波');
+        const label = weapon ? 'Lv.' + i : '第 ' + i + ' 波';
+        const button = element('button');
+        button.setAttribute('aria-label', label);
+        button.title = route?.names[i - 1] ?? label;
+        const image = element('canvas');
+        image.width = image.height = 80;
+        image.setAttribute('aria-hidden','true');
+        const g = image.getContext('2d');
+        if (weapon) g.drawImage(Art.symbolTile(e.id,i),0,0,80,80);
+        else Art.portrait(g,Evolution.skin(e.skin,i),80,80);
+        button.append(image,element('span',null,label));
         button.dataset.rank = i;
         button.onclick = () => {
           rank = i;
@@ -242,23 +253,26 @@
       panel.append(buttons);
     }
     const finish = element('span', 'record-finish');
-    if (weapon) plate.append(finish);
+    if (!boss) plate.append(finish);
+    if (route) panel.append(element('p','lineage-note',route.specialty));
     panel.append(note);
     copy.append(panel);
     function update() {
       for (const b of buttons.children)
         b.setAttribute('aria-pressed', String(Number(b.dataset.rank) === rank));
-      if (weapon) {
+      if (!boss) {
         canvas.dataset.level = rank;
-        finish.textContent = 'Lv.' + rank + ' · ' + Art.weaponFinish(e.id, rank);
+        finish.textContent = 'Lv.' + rank + ' · ' + (route?.names[rank - 1] ?? e.name);
+        if (canvas.isConnected && dialog.open) paint(canvas);
+      }
+      if (weapon) {
         statGrid(stats, Archive.weaponStats(e.id, rank), rank > 1 ? Archive.weaponStats(e.id, rank - 1) : []);
         note.textContent = rank > 1 ? '武器自身数值 · 标注与上一级的差值' : '武器自身数值';
-        if (canvas.isConnected && dialog.open) paint(canvas);
       } else {
         const rows = Archive.enemyStats(e.id, rank, difficulty);
         if (boss) rows.push(['登场时间', e.time]);
-        statGrid(stats, rows, rank > 1 ? Archive.enemyStats(e.id, 1, difficulty) : []);
-        note.textContent = rank > 1 ? '登场时确定强度 · 标注相对首波基准的差值' : '首波登场数值';
+        statGrid(stats, rows, rank > 1 ? Archive.enemyStats(e.id, boss ? 1 : rank - 1, difficulty) : []);
+        note.textContent = rank > 1 ? (boss ? '登场强度 · 标注相对首波的差值' : '新登场小怪 · 标注与上一波的差值') : '首波登场数值';
       }
     }
     update();
@@ -277,7 +291,7 @@
       element('p', null, e.description),
     );
     const stats = element('dl', 'stat-list');
-    if (['weapon', 'mob', 'boss'].includes(e.group)) progressionPanel(e, plate, copy, stats);
+    if (!e.storyOnly && ['weapon', 'mob', 'boss'].includes(e.group)) progressionPanel(e, plate, copy, stats);
     else statGrid(stats, e.stats);
     copy.append(stats);
     if (e.related && byKey.has(e.related)) {
@@ -360,9 +374,17 @@
   if (params.get('from') === 'game') {
     const back = get('enter-game');
     back.textContent = '← 返回游戏';
+    back.title = '返回游戏 [I]';
+    back.setAttribute('aria-keyshortcuts', 'I');
     back.onclick = () => {
       window.close();
     };
+    document.addEventListener('keydown', e => {
+      if (e.code !== 'KeyI' || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+          e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      if (!e.repeat) back.click();
+    });
   }
   Art.badge(get('brand-mark').getContext('2d'));
   ArchiveArt.cover(get('cover-art'));

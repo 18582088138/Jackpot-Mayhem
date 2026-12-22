@@ -49,8 +49,78 @@
     relicToastUntil = 0,
     inventorySignature = '',
     lastDash = '',
+    guideFromPause = false,
     spinning = false;
   let reelFaces = [];
+  let spinInBag = false, previousSevens = -1, spinStartStops = [0, 0, 0];
+  const storyAvailable = () => typeof Game.storyAction === 'function' && !!window.StoryRun && !!window.StoryJackpot?.strips && !!World.setStoryArea;
+  const spinCost = s => s.story ? StoryJackpot.cost(s) : Game.mode.spinCost;
+  let screen = 'title', bookingOrigin = 'title';
+  function switchScreen(next) {
+    screen = next;
+    for (const name of ['title', 'stage', 'game']) get(name + '-screen').hidden = name !== next;
+    window.scrollTo(0, 0);
+  }
+  function populateBooking() {
+    for (const [id, stage] of Object.entries(ParkStages)) {
+      if (id === 'lucky7' && !storyAvailable()) continue;
+      const card = document.createElement('label');
+      card.className = 'stage-ticket';
+      card.innerHTML = '<input class="choice-input" type="radio" name="stage">' +
+        '<span class="stage-picture"><canvas width="780" height="252" aria-hidden="true"></canvas>' +
+        '<b class="stage-mark" aria-hidden="true">✓</b></span>' +
+        '<span class="stage-info"><small lang="en"></small><strong></strong><span></span></span>';
+      const input = card.querySelector('input');
+      input.value = id;
+      input.checked = id === (storyAvailable() ? 'lucky7' : 'midway');
+      card.querySelector('small').textContent = stage.english;
+      card.querySelector('strong').textContent = stage.name;
+      card.querySelector('.stage-info > span').textContent = (id === 'lucky7' ? '正式局 · 30 分钟' : '测试局 · 3 分钟') + '。' + stage.description;
+      AdmissionArt.stage(card.querySelector('canvas'), id);
+      get('stage-list').append(card);
+    }
+    if (storyAvailable()) {
+      get('stage-list').classList.add('full-bill');
+      get('booking-story').textContent = StoryPark.opening;
+      get('ticket-facts').innerHTML = '<div><dt>正式巡游</dt><dd>30 <small>分钟</small></dd></div>' +
+        '<div><dt>故事场馆</dt><dd>5 <small>座</small></dd></div><div><dt>测试场次</dt><dd>3 <small>分钟</small></dd></div>';
+    }
+    for (const id of ['normal', 'expert']) {
+      const choice = document.createElement('label');
+      choice.className = 'difficulty';
+      const input = document.createElement('input');
+      input.className = 'choice-input';
+      input.type = 'radio';
+      input.name = 'difficulty';
+      input.value = id;
+      input.checked = id === Catalog.active.difficulty;
+      choice.append(input, Catalog.difficulties[id].name);
+      get('difficulty-list').append(choice);
+    }
+  }
+  function selectStage(origin) {
+    bookingOrigin = origin;
+    get('enter-stage').firstChild.textContent = origin === 'pause' ? '开始新一局 ' : '检票入场 ';
+    if (dialog.open) dialog.close();
+    dialogType = '';
+    switchScreen('stage');
+    updateStoryOpening();
+    get('stage-list').querySelector(':checked').focus({ preventScroll: true });
+  }
+  function updateStoryOpening() {
+    get('booking-story').hidden = get('stage-list').querySelector(':checked').value !== 'lucky7';
+  }
+  function titleScreen() {
+    if (dialog.open) dialog.close();
+    dialogType = '';
+    switchScreen('title');
+    get('choose-stage').focus({ preventScroll: true });
+  }
+  function bookingBack() {
+    if (bookingOrigin === 'title') return titleScreen();
+    switchScreen('game');
+    show(bookingOrigin);
+  }
   function reel(canvas, id, offset = 0) {
     drawCanvas(canvas, (c, a) => {
       const w = a.width,
@@ -72,8 +142,37 @@
       c.globalAlpha = 1;
     });
   }
-  const reelStops = [0.58, 0.71, 0.84];
+  const reelStops = StoryUI.stopTimes;
+  const reelStopPitch = [0.80, 1, 1.24];
+  function mountMachine(host, boardId, cost) {
+    const machine = get('machine-template').content.firstElementChild.cloneNode(true);
+    machine.querySelector('canvas').id = boardId;
+    machine.querySelector('.price-plate b').textContent = cost;
+    const lever = machine.querySelector('.story-lever');
+    if (boardId === 'bag-board') {
+      lever.dataset.act = 'draw';
+      lever.disabled = spinning || Game.state.coins < cost;
+      lever.setAttribute('aria-label', '投入 ' + cost + ' 币，拉动摇杆');
+    } else {
+      lever.setAttribute('aria-label', '使用侧栏摇杆');
+      lever.onclick = spinDuringPlay;
+    }
+    host.replaceChildren(machine);
+  }
   function updateReels(animation = 0) {
+    if (Game.state?.story) {
+      let teeth = 0;
+      const sevens = Game.state.story.sevens;
+      const result = spinning || prize?.sevens === sevens ? prize : null;
+      const stops = !result && prize ? prize.stopIndexes : spinStartStops;
+      for (const a of [get('story-board'), get('bag-board')]) {
+        if (a) {
+          a.closest('.story-machine').classList.toggle('turning', spinning);
+          teeth = StoryUI.drawBoard(a, sevens, result, spinning ? Math.max(0.001, animation) : 1, stops);
+        }
+      }
+      return teeth;
+    }
     for (const elements of [document.querySelectorAll('.reel'), document.querySelectorAll('.dialog-reel')])
       elements.forEach((a, i) => {
         const moving = animation > 0 && animation < reelStops[i];
@@ -89,8 +188,8 @@
   }
   function artIcon(el, id, level = 1) {
     drawCanvas(el, (c, a) => {
-      const size = (a.width * 80) / 67;
-      c.drawImage(Art.symbolTile(id, level), (a.width - size) / 2, a.height * 0.52 - size / 2, size, size);
+      const size = Math.min(a.width, a.height) * 1.08;
+      c.drawImage(Art.symbolTile(id, level), (a.width - size) / 2, (a.height - size) / 2, size, size);
     });
   }
   function bossPortrait(el, skin) {
@@ -98,9 +197,7 @@
   }
   function staticArt() {
     drawCanvas(get('brand-art'), Art.badge);
-    drawCanvas(get('portrait'), (c) => {
-      Art.local(c, 43, 97, 1.25, 0, () => Art.hero(c, 0));
-    });
+    bossPortrait(get('portrait'), Catalog.characters[Catalog.active.character].skin);
     updateReels();
     paintIcons();
     soundIcon();
@@ -202,21 +299,52 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
   }
+  const tempHpColors = ['#70e4dc', '#ffcd58', '#c49cfa', '#abdf79'];
+  function healthHud(p) {
+    get('hp').textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
+    get('hp-fill').style.width = (p.hp / p.maxHp) * 100 + '%';
+    const temp = p.tempHp || 0;
+    const track = get('temp-hp-track'), label = get('temp-hp-label');
+    track.hidden = label.hidden = temp <= 0;
+    if (track.hidden) return;
+    const layer = Math.ceil(temp / p.maxHp);
+    const top = temp - (layer - 1) * p.maxHp;
+    const color = tempHpColors[(layer - 1) % tempHpColors.length];
+    track.style.setProperty('--temp-hp-color', color);
+    label.style.setProperty('--temp-hp-color', color);
+    track.style.backgroundColor = layer === 1 ? 'transparent' : tempHpColors[(layer - 2) % tempHpColors.length];
+    get('temp-hp-fill').style.width = (top / p.maxHp) * 100 + '%';
+    label.textContent = '临时 +' + Math.ceil(temp) + ' · ' + layer + '层';
+  }
   function hud() {
     const s = Game.state,
       p = s.player;
-    mapHud(s);
+    if (s.story) {
+      StoryUI.navigation(s);
+      if (s.story.sevens !== previousSevens) {
+        previousSevens = s.story.sevens;
+        if (!spinning) updateReels();
+      }
+    }
+    else mapHud(s);
     get('time').textContent = fmt(s.time);
     get('wave').textContent = String(s.wave).padStart(2, '0');
     get('kills').textContent = s.kills;
     get('coins').textContent = s.coins;
+    const cost = spinCost(s);
+    if (s.story) get('story-case').querySelector('.price-plate b').textContent = cost;
+    get('wallet-cost').textContent = s.story ? ' 枚' : ' / ' + cost;
     [...get('lamps').children].forEach((el, i) => el.classList.toggle('on', i < s.coins));
-    get('spin').classList.toggle('ready', s.coins >= Game.mode.spinCost);
+    const ready = s.phase === 'playing' && !spinning && s.coins >= cost;
+    get('spin').classList.toggle('ready', ready);
+    get('touch-spin').classList.toggle('ready', ready);
+    get('spin').querySelector('span').textContent = spinning ? '摇奖中…' : '投入 ' + cost + ' 币 · 摇奖';
+    get('touch-spin').setAttribute('aria-label', '投入 ' + cost + ' 币摇奖');
     get('spin-note').textContent =
-      s.coins >= 5 ? '硬币已集满，可以启动摇奖' : '集满 5 枚硬币，摇取武器或属性';
+      s.story ? StoryUI.lineSummary(s.story.sevens) :
+      s.coins >= cost ? '硬币已集满，可以启动摇奖' : '集满 5 枚硬币，摇取武器或属性';
     get('level').textContent = s.level;
-    get('hp').textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
-    get('hp-fill').style.width = (p.hp / p.maxHp) * 100 + '%';
+    healthHud(p);
     get('xp').textContent = s.xp + ' / ' + s.need;
     get('xp-fill').style.width = (s.xp / s.need) * 100 + '%';
     const dash = p.dashCd > 0.01 ? p.dashCd.toFixed(1) + ' s' : '冲刺就绪';
@@ -228,8 +356,12 @@
       bar = get('boss-bar');
     bar.hidden = !boss;
     if (boss) {
-      const entry = Catalog.enemies[boss.type];
-      bar.firstElementChild.textContent = entry.name + (boss.wind > 0 && entry.attack ? ' · ' + entry.attack : '');
+      const entry = Catalog.enemies[boss.type] || boss;
+      const beat = BossAttacks.exposed(boss) ? '收招 · 易伤' :
+        boss.wind > 0 || boss.charge > 0 || boss.followThrough > 0 ? entry.attack : '';
+      const name = boss.grade === 'final' ? '安可先生 · 第 ' + boss.act + ' 幕' :
+        boss.grade === 'pursuer' ? StoryPark.venues[boss.venueId].pursuerName : entry.name || boss.type;
+      bar.firstElementChild.textContent = name + (beat && !['pursuer', 'final'].includes(boss.grade) ? ' · ' + beat : '');
       bar.lastElementChild.style.width = (boss.hp / boss.maxHp) * 100 + '%';
     }
     const cap = document.querySelector('.world-caption');
@@ -258,7 +390,7 @@
           '" class="weapon-art" width="72" height="72"></canvas><div><b>' +
           row.name +
           '</b><small>' +
-          row.english +
+          (s.weapons[id] > 1 ? Art.weaponFinish(id,s.weapons[id]) : row.english) +
           '</small></div><em>Lv.' +
           s.weapons[id] +
           '</em></div>';
@@ -299,6 +431,27 @@
       '</button>'
     );
   }
+  function bindDialogShortcuts(type) {
+    const keys = { draw: 'Space', guide: 'KeyH', stages: 'KeyL', replay: 'KeyR', exitRun: 'KeyQ',
+      title: type === 'exitRun' ? 'KeyY' : 'KeyQ', close: type === 'bag' ? 'KeyV' : 'Escape' };
+    for (const el of body.querySelectorAll('button, summary')) {
+      if (el.closest('.modal-top')) continue;
+      const action = el.dataset.act;
+      let code = keys[action];
+      if (action?.startsWith('roster-')) code = type === 'guide' ? 'KeyV' : 'Digit' + (Number(action.slice(7)) + 1);
+      if (el.tagName === 'SUMMARY') code = 'KeyT';
+      if (!code) continue;
+      const key = code.replace(/^(Key|Digit)/, '');
+      const label = { Space: '空格', Escape: 'Esc' }[key] || key;
+      el.dataset.shortcut = code;
+      el.setAttribute('aria-keyshortcuts', key);
+      const hint = document.createElement('kbd');
+      hint.setAttribute('aria-hidden', 'true');
+      hint.className = 'action-key';
+      hint.textContent = label;
+      (el.querySelector('.lever-label') || el).append(hint);
+    }
+  }
   function roster(tier) {
     const stages = Game.mode.bosses, names = ['开场', '中场', '压轴'];
     const slot = stages[tier];
@@ -314,7 +467,7 @@
         '。</p></div></li>';
     }).join('');
     return top('FIELD GUIDE', '设施图鉴') + '<nav class="roster-tabs" aria-label="出场时段">' + tabs +
-      '</nav><p>每个时段抽取一座设施。击破掉落 5 枚硬币和专属纪念品，拾取纪念品同时恢复 20 点生命。</p>' +
+      '</nav><p>每个时段登场一座设施。击破掉落 5 枚硬币和专属纪念品，拾取纪念品同时恢复 20 点生命。</p>' +
       '<ul class="boss-roster">' + entries + '</ul>' + button('guide', '返回游园手册', false);
   }
   function prizeList(s) {
@@ -331,11 +484,29 @@
     return '<details class="prize-pool"><summary>本次可抽武器 <b>' + ids.length +
       '</b></summary><ul tabindex="0" aria-label="可抽武器列表">' + items + '</ul></details>';
   }
+  function guideControls() {
+    return '<ul class="modal-list"><li>移动<b>WASD / 方向键 / 触屏拖动</b></li>' +
+      '<li>冲刺<b>战斗中按空格 / 触屏闪电键</b></li><li>打开或收起背包<b>V</b></li>' +
+      '<li>摇奖<b>战斗中按 B / 点摇杆键</b></li><li>暂停或继续<b>Esc / P</b></li>' +
+      '<li>菜单选择与确认<b>↑ ↓ / Tab，然后按 Enter</b></li>' +
+      '<li>手册 / 游园图鉴<b>H / I</b></li><li>声音 / 全屏<b>M / F</b></li></ul>';
+  }
   function show(type) {
+    if (type === 'guide' && !dialogType.startsWith('roster-')) guideFromPause = dialog.open && dialogType === 'pause';
     dialogType = type;
     const s = Game.state;
     let out;
-    if (type === 'bag') {
+    if (type === 'bag' && s.story) {
+      const cost = spinCost(s);
+      out = top('POCKET MACHINE', '口袋摇奖机') +
+        '<p class="story-line-count">幸运 7　' + s.story.sevens + ' / 3　·　' + StoryUI.lineSummary(s.story.sevens) + '</p>' +
+        '<div id="bag-case"></div><div class="wallet"><span>持有硬币</span><strong>' + s.coins + ' 枚</strong></div>';
+      if (prize && !spinning) out += '<p role="status" class="prize-text"><b>' + prize.name + '</b><br>' +
+        prize.detail + '<br>本次投入 ' + prize.cost + ' 币 · ' + StoryUI.lineSummary(prize.sevens ?? s.story.sevens, prize) +
+        (prize.winningLines.length > 1 ? '<br>本次按' + StoryUI.payNames[prize.paidLine] + '发奖' : '') + '</p>';
+      out += (s.coins < cost ? '<p>还差 ' + (cost - s.coins) + ' 枚硬币</p>' : '') +
+        (spinning ? '' : prizeList(s)) + button('close', '返回巡游', false);
+    } else if (type === 'bag') {
       out =
         top('POCKET MACHINE', '口袋摇奖机') +
         '<div class="modal-reels">' +
@@ -343,7 +514,14 @@
         '</div><div class="wallet"><span><i data-icon="coin"></i> 持有硬币</span><strong>' +
         s.coins +
         ' 枚</strong></div>';
-      if (prize) {
+      if (prize && !spinning) {
+        if (prize.fromLevel) {
+          const forms = [prize.fromLevel, prize.toLevel].map(level =>
+            '<figure><canvas width="120" height="120" data-form-level="' + level +
+            '" aria-hidden="true"></canvas><figcaption>Lv.' + level + ' · ' +
+            Art.weaponFinish(prize.icon,level) + '</figcaption></figure>');
+          out += '<div class="prize-evolution">' + forms.join('<span aria-hidden="true">→</span>') + '</div>';
+        }
         out += '<p class="prize-text"><b>' + prize.name + '</b><br>' + prize.detail + '</p>';
       } else out += '<p>每次投入 5 枚硬币，可获得一件武器、武器强化或本局属性加成。</p>';
       out +=
@@ -355,11 +533,18 @@
         ) + (spinning ? '' : prizeList(s)) + button('close', '返回广场', false);
     } else if (type.startsWith('roster-')) {
       out = roster(Number(type.slice(7)));
+    } else if (type === 'guide' && (screen === 'game' ? s.story : storyAvailable())) {
+      out = top('FIELD MANUAL', '游园手册') +
+        '<p>幸运 7 巡游限时 30 分钟。到门前按 E 或点互动按钮进馆。清退三批怪客、击败馆主，领取幸运 7 或宝箱。拿到幸运 7 的馆主会追逐你。集齐三枚后，回到广场中央拉杆挑战安可先生。</p>' +
+        guideControls() +
+        '<p>正式机台首摇花 1 币，之后每次加 1 币。开局就能在顶排连出三同。三张牌给武器，三颗红心回血，三只铃铛给本局增益。满血后多出的治疗会叠成彩色临时血条，受伤时先扣临时生命。所有开放线都没有三同则获得 1 点经验。第一枚幸运 7 开中排，第二枚开下排，第三枚再开两条对角线。多线命中也只发一份奖。</p>' +
+        (screen === 'game' ? '' : '<p>三分钟测试场使用独立的五币机台，撑到终场并击败三座设施即可通关。</p>') + button('close', guideFromPause ? '返回暂停菜单' : '返回');
     } else if (type === 'guide') {
       out =
         top('FIELD MANUAL', '游园手册') +
-        '<p>角子小子会自动向附近的怪客发牌。撑过 3 分钟并击败三座失控设施即可通关。</p><ul class="modal-list"><li>移动<b>WASD / 方向键</b></li><li>短暂无敌的伤害冲刺<b>空格 · 冷却 2.8 秒</b></li><li>角子机背包<b>B · 每次 5 枚硬币</b></li><li>暂停 / 继续<b>Esc</b></li></ul><p>靠近掉落物即可拾取。硬币同时积累经验和摇奖余额，花费硬币会保留经验。Boss 的纪念道具可强化本局属性。</p><p>触屏拖动移动，点闪电键冲刺。</p>' +
-        button('roster-0', '查看设施图鉴') + button('close', '返回广场', false);
+        '<p>当前为 3 分钟测试局。角子小子会自动向附近的怪客发牌，撑到终场并击败三座设施即可通关。每摇一次花费 5 币，冲刺冷却 2.8 秒。</p>' + guideControls() +
+        '<p>靠近掉落物即可拾取。硬币同时积累经验和摇奖余额，花费硬币会保留经验。Boss 收招时脚下亮起青环，此时攻击多造成 25% 伤害。拾取专属纪念品后，武器命中、拾币或其他图鉴注明的动作可触发对应招式。</p>' +
+        button('roster-0', '查看设施图鉴') + button('close', guideFromPause ? '返回暂停菜单' : screen === 'game' ? '返回广场' : '返回', false);
     } else if (type === 'pause') {
       out =
         top('INTERMISSION', '中场休息') +
@@ -372,14 +557,13 @@
         '</b><small>累计硬币</small></div></div>' +
         button('close', '继续游园') +
         button('guide', '游园手册', false) +
-        button('restartMenu', '重新开局', false);
-    } else if (type === 'restartMenu') {
+        button('stages', '重新选关', false) +
+        button('exitRun', '返回主菜单', false);
+    } else if (type === 'exitRun') {
       out =
-        top('NEW RUN', '重新开局') +
-        '<p>选择难度后，将从嘉年华广场重新出发。</p>' +
-        button('normal', '标准游园') +
-        button('expert', '高压游园', false) +
-        button('close', '返回当前游园', false);
+        top('PARK EXIT', '结束本局游园？') +
+        '<p>离园后，本局的武器、硬币和关卡进度会清空。</p>' +
+        button('close', '继续游园') + button('title', '结束本局并返回主菜单', false);
     } else {
       const win = s.phase === 'won';
       out =
@@ -387,21 +571,24 @@
         (win ? 'JACKPOT!' : 'RUN COMPLETE') +
         '</small></div><h2>' +
         (win ? '游园大赢家！' : '本次游园结束') +
-        '</h2><canvas class="modal-art" id="result-art" width="120" height="102"></canvas><div class="result-stats"><div><b>' +
+        '</h2>' + (win && s.story ? '<p>' + StoryPark.ending + '</p>' : '') +
+        '<canvas class="modal-art" id="result-art" width="120" height="102"></canvas><div class="result-stats"><div><b>' +
         fmt(s.time) +
         '</b><small>生存时间</small></div><div><b>' +
         s.kills +
         '</b><small>击败数</small></div><div><b>' +
         s.totalCoins +
-        '</b><small>累计硬币</small></div></div><ul class="modal-list"><li>设施击破<b>' +
-        s.bossCount +
-        ' / ' + s.encounters.length + '</b></li><li>最长生存<b>' +
+        '</b><small>累计硬币</small></div></div><ul class="modal-list"><li>' +
+        (s.story ? '幸运 7<b>' + s.story.sevens + ' / 3' : '设施击破<b>' + s.bossCount + ' / ' + s.encounters.length) +
+        '</b></li><li>最长生存<b>' +
         fmt(s.best) +
         '</b></li></ul>' + collectedPins(s) +
-        button(s.difficultyId, '再来一局') +
-        button('restartMenu', '选择难度', false);
+        button('replay', '再来一局') +
+        button('stages', '重新选关', false) + button('title', '返回主菜单', false);
     }
     body.innerHTML = out;
+    if (type === 'bag' && s.story) mountMachine(get('bag-case'), 'bag-board', spinCost(s));
+    bindDialogShortcuts(type);
     dialog.classList.toggle('roster-dialog', type.startsWith('roster-'));
     dialog.scrollTop = 0;
     for (const el of body.querySelectorAll('[data-boss]')) {
@@ -411,6 +598,9 @@
     paintIcons(body);
     if (type === 'bag') {
       updateReels();
+      for (const canvas of body.querySelectorAll('[data-form-level]')) {
+        artIcon(canvas,prize.icon,Number(canvas.dataset.formLevel));
+      }
       const pool = body.querySelector('.prize-pool');
       pool?.addEventListener('toggle', () => {
         if (pool.open) for (const el of pool.querySelectorAll('[data-prize]')) {
@@ -420,89 +610,143 @@
     }
     if (get('result-art')) artIcon(get('result-art'), s.phase === 'won' ? 'star' : 'seven');
     if (!dialog.open) dialog.showModal();
+    const selected = body.querySelector('[aria-pressed="true"]') ?? body.querySelector('button[data-shortcut]:enabled');
+    selected?.focus({ preventScroll: true });
   }
   function close() {
-    if (spinning) return;
+    if (spinning && spinInBag) {
+      cancelAnimationFrame(spinAnimation);
+      settleDraw(false);
+    }
+    if (dialogType.startsWith('roster-')) return show('guide');
+    if (dialogType === 'guide' && guideFromPause) return show('pause');
+    if (screen !== 'game') {
+      dialog.close();
+      dialogType = '';
+      return;
+    }
     if (['over', 'won'].includes(Game.state.phase)) {
       show('result');
       return;
     }
     Game.resume();
   }
+  function settleDraw(stayInBag) {
+    spinning = false;
+    spinInBag = false;
+    if (stayInBag) show('bag');
+    else toast(prize.name + ' · ' + prize.detail);
+    const receipt = get('story-effect');
+    receipt.textContent = '上次摇奖 · ' + prize.name + (prize.cost ? ' · 投入 ' + prize.cost + ' 币' : '') +
+      (prize.kind === 'heal' ? ' · ' + prize.detail : '');
+    receipt.hidden = false;
+    updateReels();
+    hud();
+    if (!Game.state.story) Sound.play('reward');
+    else if (prize.kind === 'heal') Sound.play('reelHeal');
+    else Sound.play(prize.winningLines.length ? 'reelWin' : 'reelMiss');
+  }
   function draw() {
     if (spinning) return;
-    const pool = Game.prizePool();
-    reelFaces = [...pool.newWeapons, ...pool.upgrades, ...pool.boosts];
     const result = Game.drawPrize();
-    if (!result) return;
-    prize = null;
+    if (result) animateSpin(result, true);
+  }
+  function animateSpin(result, inBag) {
+    cancelAnimationFrame(spinAnimation);
+    if (!Game.state.story) {
+      const pool = Game.prizePool();
+      reelFaces = [...pool.newWeapons, ...pool.upgrades, ...pool.boosts, result.icon];
+    } else spinStartStops = prize?.stopIndexes || spinStartStops;
+    prize = result;
     spinning = true;
+    spinInBag = inBag;
+    get('story-effect').hidden = true;
     symbols = [result.icon, result.icon, result.icon];
-    show('bag');
-    const started = performance.now();
-    let stopped = 0, lastFace = 0;
+    if (inBag) show('bag');
+    else updateReels(0.001);
+    let previous, t = 0, stopped = 0, lastFace = 0;
+    const spinStart = Game.state.time;
     function roll(now) {
-      const t = (now - started) / 1000;
-      if (t < 0.94) {
+      if (!spinning || prize !== result) return;
+      // Combat reels follow the simulation, including hit stops and the pause menu.
+      // The optional inventory lever animates while its simulation is paused.
+      t = inBag ? t + Math.min((now - (previous ?? now)) / 1000, 0.10) : Game.state.time - spinStart;
+      previous = now;
+      if (t < Game.spinDuration) {
         const settled = reelStops.filter((end) => t >= end).length;
-        const face = Math.floor(t * 21);
-        if (settled > stopped) Sound.play('reelStop', (settled - 2) * 0.32);
-        else if (settled < reelStops.length && face !== lastFace) Sound.play('reelTick');
+        const face = updateReels(Math.max(t, 0.001)) ?? Math.floor(t * 21);
+        if (settled > stopped) Sound.play('reelStop', (stopped - 1) * 0.36, reelStopPitch[stopped]);
+        else if (settled < reelStops.length && face !== lastFace) Sound.play('reelTick', 0, 1 - settled * 0.10);
         stopped = settled;
         lastFace = face;
-        updateReels(t + 0.001);
         spinAnimation = requestAnimationFrame(roll);
       } else {
-        spinning = false;
-        prize = result;
-        Sound.play('reward');
-        show('bag');
-        updateReels();
+        settleDraw(inBag && dialog.open && dialogType === 'bag');
       }
     }
     spinAnimation = requestAnimationFrame(roll);
   }
-  function openBag(direct = false) {
-    if (spinning || ['over', 'won'].includes(Game.state.phase)) return;
-    prize = null;
-    Game.pause('bag');
-    if (direct && Game.state.coins >= 5) draw();
+  function spinDuringPlay() {
+    const s = Game.state;
+    if (screen !== 'game' || s?.phase !== 'playing' || dialog.open || s.time < s.spinUntil) return;
+    Sound.wake();
+    const cost = spinCost(s);
+    if (s.coins < cost) toast('还差 ' + (cost - s.coins) + ' 枚硬币');
+    else Game.spin();
   }
-  function restart(diff) {
+  function openBag() {
+    if (screen === 'game' && Game.state?.phase === 'playing') Game.pause('bag');
+  }
+  function restart(diff, stageId) {
     cancelAnimationFrame(spinAnimation);
     spinning = false;
     prize = null;
     symbols = ['cherry', 'seven', 'star'];
-    dialog.close();
+    if (dialog.open) dialog.close();
     dialogType = '';
-    Game.reset(diff);
+    switchScreen('game');
+    if (Game.state) Game.reset(diff, stageId);
+    else Game.start(diff, stageId);
     updateReels();
-    Sound.wake();
+    Game.begin();
     get('viewport').focus({ preventScroll: true });
   }
   body.addEventListener('click', (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
-    if (!a || spinning) return;
+    if (!a || (spinInBag && a !== 'close')) return;
     if (a === 'close') close();
     else if (a === 'draw') draw();
-    else if (a === 'normal' || a === 'expert') restart(a);
+    else if (a === 'replay') restart(Game.state.difficultyId, Game.state.stageId);
+    else if (a === 'stages') {
+      get('stage-list').querySelector('[value="' + Game.state.stageId + '"]').checked = true;
+      get('difficulty-list').querySelector('[value="' + Game.state.difficultyId + '"]').checked = true;
+      selectStage(dialogType);
+    }
+    else if (a === 'title') titleScreen();
     else show(a);
   });
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
     close();
   });
-  get('spin').onclick = () => {
-    Sound.wake();
-    openBag(true);
-  };
+  get('spin').onclick = get('touch-spin').onclick = spinDuringPlay;
+  get('open-bag').onclick = openBag;
   get('pause').onclick = () => {
     if (Game.state.phase === 'paused') close();
     else Game.pause();
   };
-  get('help').onclick = get('guide').onclick = () => Game.pause('guide');
+  function openGuide() {
+    if (screen === 'game') Game.pause('guide');
+    else show('guide');
+  }
+  get('help').onclick = get('guide').onclick = openGuide;
+  get('choose-stage').onclick = () => selectStage('title');
+  get('stage-list').addEventListener('change', updateStoryOpening);
+  get('booking-back').onclick = bookingBack;
+  get('enter-stage').onclick = () => restart(get('difficulty-list').querySelector(':checked').value,
+    get('stage-list').querySelector(':checked').value);
   get('open-atlas').onclick = () => {
-    if (Game.state.phase === 'playing') Game.pause();
+    if (Game.state?.phase === 'playing') Game.pause();
   };
   get('audio').onclick = () => {
     Sound.toggle();
@@ -527,8 +771,32 @@
     'ArrowUp',
     'ArrowDown',
   ]);
+  function dialogKey(e) {
+    const code = e.code;
+    if (code === 'Escape' || (code === 'KeyP' && dialogType === 'pause') ||
+        (['KeyH', 'Slash'].includes(code) && dialogType === 'guide')) {
+      e.preventDefault();
+      if (!e.repeat) close();
+      return;
+    }
+    const controls = [...body.querySelectorAll('[data-shortcut]')];
+    const shortcut = controls.find(el => el.dataset.shortcut === code);
+    if (shortcut) {
+      e.preventDefault();
+      if (!e.repeat) shortcut.click();
+      return;
+    }
+    // Long lists retain native arrow-key scrolling. Short menus cycle between their actions.
+    const direction = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[code];
+    if (direction && ['pause', 'exitRun', 'result'].includes(dialogType)) {
+      e.preventDefault();
+      const choices = controls.filter(el => !el.disabled);
+      const index = choices.indexOf(document.activeElement);
+      choices[(Math.max(0, index) + direction + choices.length) % choices.length]?.focus();
+    } else if (e.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(code)) e.preventDefault();
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
     const code = e.code;
     if (code === 'KeyM' && !e.repeat) {
       e.preventDefault();
@@ -541,22 +809,39 @@
       fullscreen();
       return;
     }
+    if (code === 'KeyI') {
+      e.preventDefault();
+      if (!e.repeat) get('open-atlas').click();
+      return;
+    }
     if (dialog.open) {
-      if (code === 'KeyB' && dialogType === 'bag' && !e.repeat) {
+      dialogKey(e);
+      return;
+    }
+    if (screen !== 'game') {
+      if (screen === 'stage' && code === 'Escape' && !e.repeat) {
         e.preventDefault();
-        close();
+        bookingBack();
       }
+      else if (screen === 'stage' && ['Enter','NumpadEnter'].includes(code) && e.target.matches('input[type="radio"]')) {
+        e.preventDefault();
+        if (!e.repeat) get('enter-stage').click();
+      }
+      else if (['Slash', 'KeyH'].includes(code) && !e.repeat) openGuide();
       return;
     }
     if (movement.has(code)) {
       e.preventDefault();
       Game.setKey(code, true);
-    } else if (!e.repeat) {
-      if (['Space', 'KeyB', 'Escape', 'KeyP', 'Slash'].includes(code)) e.preventDefault();
+    } else if (['Space', 'KeyB', 'KeyV', 'KeyE', 'Escape', 'KeyP', 'Slash', 'KeyH'].includes(code)) {
+      e.preventDefault();
+      if (e.repeat) return;
       if (code === 'Space') Game.dash();
-      else if (code === 'KeyB') openBag();
+      else if (code === 'KeyB') spinDuringPlay();
+      else if (code === 'KeyV') openBag();
+      else if (code === 'KeyE' && Game.state.story && Game.state.phase === 'playing') Game.storyAction();
       else if (code === 'Escape' || code === 'KeyP') Game.pause();
-      else if (code === 'Slash') Game.pause('guide');
+      else if (code === 'Slash' || code === 'KeyH') openGuide();
     }
   });
   document.addEventListener('keyup', (e) => {
@@ -565,7 +850,7 @@
   function loseFocus() {
     Game.keys.clear();
     Game.held.x = Game.held.y = 0;
-    if (Game.state.phase === 'playing') Game.pause();
+    if (Game.state?.phase === 'playing') Game.pause();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) loseFocus();
@@ -614,6 +899,10 @@
   field.addEventListener('lostpointercapture', release);
   field.addEventListener('pointercancel', release);
   const dashButton = get('touch-dash');
+  get('story-action').onclick = () => {
+    if (Game.state?.story && Game.state.phase === 'playing') Game.storyAction();
+    field.focus({ preventScroll: true });
+  };
   dashButton.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     Game.dash();
@@ -621,24 +910,58 @@
   dashButton.addEventListener('click', (e) => { if (e.detail === 0) Game.dash(); });
   Game.on((type, value) => {
     if (type === 'hud' || type === 'start') hud();
+    else if (type === 'spin') animateSpin(value, false);
     else if (type === 'dialog') show(value);
     else if (type === 'close') {
       if (dialog.open) dialog.close();
       dialogType = '';
       field.focus({ preventScroll: true });
     } else if (type === 'toast' || type === 'relic') toast(value, type === 'relic');
-    else if (type === 'result') show('result');
+    else if (type === 'result') {
+      cancelAnimationFrame(spinAnimation);
+      spinning = spinInBag = false;
+      updateReels();
+      show('result');
+    }
     else if (type === 'reset') {
+      const story = !!Game.state.story;
+      cancelAnimationFrame(spinAnimation);
+      spinning = spinInBag = false;
+      prize = null;
+      symbols = ['cherry', 'seven', 'star'];
+      previousSevens = -1;
+      spinStartStops = [0, 0, 0];
+      mapBase = null;
+      get('map-art').height = story ? 220 : 150;
+      get('map-art').setAttribute('aria-label', '广场地图与角色位置');
+      get('story-status').hidden = !story;
+      get('interact-key').hidden = get('interact-label').hidden = !story;
+      get('story-effect').hidden = true;
+      get('story-action').hidden = true;
+      get('story-route').hidden = !story;
+      get('story-case').hidden = !story;
+      if (story) mountMachine(get('story-case'), 'story-board', spinCost(Game.state));
+      get('wallet-label').textContent = story ? '持有硬币' : '投币进度';
+      get('lamps').hidden = story;
+      document.querySelector('.reel-frame').hidden = story;
+      document.querySelector('.next-ride').hidden = story;
+      updateReels();
+      const stage = ParkStages[Game.state.stageId];
+      document.querySelector('.stage-name h1').textContent = stage.name;
+      document.querySelector('.stage-name small').textContent = stage.english;
+      const cards = [...get('stage-list').querySelectorAll('input')];
+      document.querySelector('.stage-no').textContent = String(cards.findIndex(el => el.value === Game.state.stageId) + 1).padStart(2, '0');
+      field.setAttribute('aria-label', stage.name + '游戏区域');
       clearTimeout(toastTimer);
       relicToastUntil = 0;
       get('toast').classList.remove('show');
       inventorySignature = '';
     }
   });
-  document.querySelector('.stage-name h1').textContent = World.map.name;
-  document.querySelector('.stage-name small').textContent = World.map.district;
   document.querySelector('.health-line strong').textContent =
     Catalog.characters[Catalog.active.character].name;
   staticArt();
-  Game.start();
+  AdmissionArt.title(get('title-art'));
+  populateBooking();
+  get('choose-stage').focus({ preventScroll: true });
 })();

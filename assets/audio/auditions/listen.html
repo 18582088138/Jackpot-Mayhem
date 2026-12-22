@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>头奖狂潮 · 巡游快步试听</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #382a23; background: #f4ebd7; font: 16px/1.55 "Microsoft YaHei", system-ui, sans-serif; }
+  main { width: min(650px, calc(100% - 32px)); margin: clamp(24px, 9vh, 96px) auto; }
+  h1 { margin: 0 0 8px; font-size: clamp(27px, 5vw, 40px); line-height: 1.2; }
+  p { margin: 0 0 22px; }
+  .tracks { display: grid; gap: 9px; margin-bottom: 20px; }
+  button { font: inherit; cursor: pointer; }
+  .tracks button { text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px;
+    background: #fff8e9; color: inherit; padding: 13px 17px; border: 2px solid #705c49; border-radius: 9px; }
+  .tracks button[aria-pressed=true] { background: #453047; color: #fff4db; border-color: #453047; }
+  .tracks b { font-size: 20px; }
+  .tracks small { grid-column: 1 / -1; font-size: 14px; }
+  .tracks span { font-variant-numeric: tabular-nums; font-size: 14px; }
+  button:focus-visible { outline: 3px solid #a64025; outline-offset: 3px; }
+  audio { width: 100%; display: block; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; margin-bottom: 8px; }
+  .seek { display: flex; gap: 12px; margin-top: 13px; flex-wrap: wrap; }
+  .seek button { background: transparent; color: inherit; padding: 6px 10px; border: 1px solid #705c49; border-radius: 6px; }
+</style>
+<main>
+  <h1>头奖狂潮 · 巡游快步</h1>
+  <p>点曲名可在同一时间点切换踮脚版和原版。</p>
+  <div class="tracks" role="group" aria-label="选择试听曲">
+    <button data-file="A5b-tiptoe-walk.mp3" data-section="17.14" data-cue="听停步与短追逐" aria-pressed="true"><b>A5b · 巡游快步 · 踮脚版</b><span>140 BPM</span><small>拨弦贝司领路，弱音小号与长号轮流探出一句</small></button>
+    <button data-file="A5-street-walk.mp3" data-section="11.43" aria-pressed="false"><b>A5 · 巡游快步 · 原版</b><span>168 BPM</span><small>四拍走步低音，铜管齐停后留出独奏空档</small></button>
+  </div>
+  <audio controls preload="auto" src="A5b-tiptoe-walk.mp3" aria-label="巡游快步 · 踮脚版"></audio>
+  <div class="seek">
+    <button data-time="0">从开头听配乐</button>
+    <button id="section" data-time="17.14">听停步与短追逐</button>
+  </div>
+  <p id="error" role="status"></p>
+  <details><summary>往期编曲试听</summary>
+    <div class="tracks">
+      <button data-file="A4-spring-pocket.mp3" data-section="14.12" aria-pressed="false"><b>A4 · 黄铜弹簧</b><span>136 BPM</span></button>
+      <button data-file="A6-backstage-dash.mp3" data-section="8.14" aria-pressed="false"><b>A6 · 后台追逃</b><span>118 BPM · 6/8</span></button>
+      <button data-file="A-five-coins.mp3" aria-pressed="false"><b>A · 五币开摇</b><span>116 BPM</span></button>
+      <button data-file="A1-seven-street.mp3" aria-pressed="false"><b>A1 · 七号街口</b><span>174 BPM</span></button>
+      <button data-file="A2-ticket-parade.mp3" aria-pressed="false"><b>A2 · 检票钳踢踏</b><span>148 BPM</span></button>
+      <button data-file="A3-encore-chase.mp3" aria-pressed="false"><b>A3 · 安可先生的假谢幕</b><span>192 / 144 BPM</span></button>
+      <button data-file="B-neon-chase.mp3" aria-pressed="false"><b>B · 霓虹追牌</b><span>168 BPM</span></button>
+      <button data-file="C-closing-bell.mp3" aria-pressed="false"><b>C · 闭园钟声</b><span>104 BPM · 6/8</span></button>
+    </div>
+  </details>
+</main>
+<script>
+  const player = document.querySelector('audio');
+  const tracks = [...document.querySelectorAll('[data-file]')];
+  let current = tracks[0];
+  function play() {
+    player.play().catch((error) => {
+      if (error.name !== 'AbortError') document.getElementById('error').textContent = '请使用播放器的播放按钮重试。';
+    });
+  }
+  tracks.forEach((button) => button.onclick = () => {
+    if (current !== button) {
+      const time = player.ended ? 0 : player.currentTime;
+      current.setAttribute('aria-pressed', 'false');
+      current = button;
+      current.setAttribute('aria-pressed', 'true');
+      const section = document.getElementById('section');
+      section.dataset.time = current.dataset.section ?? '16';
+      section.textContent = current.dataset.cue ?? (current.dataset.section ? '听中段换奏' : '听战斗音效段');
+      player.src = button.dataset.file;
+      player.onloadedmetadata = () => {
+        if (time >= player.duration) player.currentTime = 0;
+      };
+      player.currentTime = time;
+      player.setAttribute('aria-label', button.querySelector('b').textContent);
+    }
+    play();
+  });
+  document.querySelectorAll('[data-time]').forEach((button) => button.onclick = () => {
+    player.currentTime = Number(button.dataset.time);
+    play();
+  });
+  player.onplaying = () => document.getElementById('error').textContent = '';
+</script>
+</html>

@@ -1,95 +1,99 @@
 'use strict';
 window.Scenery = (() => {
   const { path, line, poly, oval, box, star, local, label, eye, glove, ink, cream, gold, red } = Art;
-  const forest = '#527e65',
-    leaf = '#83a876',
-    sun = '#b3c88b',
-    shade = '#426d61';
-  function tree(c, variant = 0) {
-    oval(c, 10, 0, 35, 9, '#516e514a', null);
-    path(c, 'M-8 1 Q-6 -21 -10 -38 L4 -40 Q0 -15 9 -2 L15 1 L3 0 L-1 4 L-4 1 L-15 4Z', '#9c7951', ink, 2.2);
-    line(c, 'M-3 -25 L-1 -6 M1 -28 L6 -36', '#d2ae76', 1.5);
+  const { enamel, brass } = Art;
+  function glassLight(c, x, y, r, color) {
+    const glow = c.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, '#ffae4f00');
+    oval(c, x, y, r, r, glow, null);
+  }
+  function tree(c) {
+    oval(c, 8, 1, 37, 8, '#18283766', null);
+    path(c, 'M-14 3L-5 -5L-8 -37L4 -42L7 -7L14 -1L22 1L8 1L3 5L0 1L-8 4Z', '#79574f', ink, 1.8);
+    line(c, 'M-3 -30l2 16-2 11m7-25-1 10 3 13', '#ba835f', 1.2);
     path(
       c,
-      'M-33 -28 Q-46 -30 -42 -43 Q-46 -56 -31 -61 Q-36 -78 -18 -80 Q-12 -94 3 -87 Q20 -94 27 -78 Q43 -77 41 -61 Q54 -48 40 -38 Q39 -24 23 -27 Q14 -15 1 -24 Q-12 -15 -22 -27Z',
-      variant ? '#799477' : forest,
-      ink,
-      2.8,
+      'M-43 -23L-34 -32L-39 -33L-28 -44L-32 -45L-22 -57L-24 -59L-11 -74L-12 -78L-1 -96L5 -84L6 -86L13 -72L19 -66L16 -64L28 -51L26 -48L36 -36L33 -34L44 -22L32 -21L35 -17L16 -17L9 -13L1 -16L-11 -12L-22 -18L-32 -17L-29 -21Z',
+      enamel(c, -24, -87, 26, -18, [
+        [0, '#65998a'],
+        [0.38, '#396c68'],
+        [0.72, '#254950'],
+        [1, '#203946'],
+      ]),
+      '#202f3c',
+      2.2,
     );
-    path(
-      c,
-      'M-38 -45 Q-40 -57 -27 -59 Q-31 -75 -14 -77 Q-7 -89 5 -82 Q21 -86 25 -71 Q38 -69 35 -55 Q29 -48 22 -49 Q15 -38 5 -45 Q-5 -33 -15 -41 Q-27 -32 -38 -45Z',
-      variant ? '#a7b587' : leaf,
-      null,
-    );
-    path(
-      c,
-      'M-28 -60 Q-28 -72 -15 -72 Q-6 -84 5 -78 Q16 -80 20 -72 Q6 -74 3 -69 Q-9 -73 -14 -63 Q-21 -67 -28 -60Z',
-      sun,
-      null,
-    );
+    for (const [x, y, s] of [
+      [-1, -87, 0.43],
+      [-3, -73, 0.72],
+      [-6, -56, 1],
+      [-10, -40, 1.22],
+      [9, -56, 0.64],
+      [12, -36, 0.88],
+    ])
+      local(c, x, y, s, 0, () => {
+        path(c, 'M0 -6Q-4 3 -15 12l7-1-4 5 13-5 6 2-4-5 8 3Z', '#477b70', null);
+        path(c, 'M0 -5l-4 10-9 7 8-3 6-4Z', '#78a18a', null);
+        path(c, 'M0 0l3 8 8 3-4-5Z', '#304e57', null);
+      });
     for (const [x, y] of [
-      [-29, -49],
-      [-16, -58],
-      [13, -55],
-      [27, -36],
-      [-9, -33],
-      [26, -63],
-      [-26, -35],
-      [5, -67],
+      [-16, -36],
+      [11, -44],
+      [-5, -62],
+      [0, -27],
+      [-22, -29],
     ]) {
-      line(c, 'M' + x + ' ' + y + 'q2 -3 5 -2 M' + (x + 1) + ' ' + (y + 3) + 'l2 -1', shade, 1.1);
+      oval(c, x, y, 1.65, 1.8, '#ca7d68', '#623f49', 0.6);
+      oval(c, x - 0.4, y - 0.6, 0.5, 0.55, cream, null);
     }
   }
   function shrub(c) {
     path(
       c,
-      'M-29 0 Q-39 -4 -32 -13 Q-34 -23 -22 -24 Q-18 -37 -7 -30 Q4 -40 13 -27 Q26 -31 29 -19 Q39 -14 34 -4 Q20 3 0 0Z',
-      '#659274',
-      ink,
-      2,
+      'M-34 -4l6-6-4-4 10-3-2-5 10-1 4-8 6 4 6-8 5 8 7-4 3 7 9-1-1 7 8 4-3 3 6 8-17 2-13-2-7 2Z',
+      '#284c51',
+      '#23343e',
+      1.8,
     );
-    path(
-      c,
-      'M-31 -11 Q-31 -20 -20 -20 Q-16 -32 -6 -27 Q5 -33 12 -23 Q25 -27 26 -17 Q15 -20 12 -12 Q1 -19 -5 -12 Q-13 -18 -21 -9Z',
-      '#a6be84',
-      null,
-    );
-    line(c, 'M-20 -6 q4 -5 8 -3 M6 -5 q4 -7 9 -5 M18 -16 l3 -2', '#46745f', 1.4);
+    for (const [x, y, angle] of [
+      [-25, -8, -0.8],
+      [-15, -14, -0.45],
+      [-7, -18, -0.1],
+      [3, -18, 0.33],
+      [16, -11, 0.75],
+      [23, -8, 1.1],
+      [-6, -5, -0.7],
+      [6, -7, 0.65],
+    ])
+      local(c, x, y, 0.8, angle, () => {
+        path(c, 'M0 2Q-8 -2 -5 -11Q2 -10 4 -4Z', '#528273', '#35585b', 0.6);
+        line(c, 'M-4 -9L0 -1', '#85a287', 0.8);
+      });
+    for (const [x, y] of [
+      [-14, -7],
+      [-11, -8],
+      [11, -12],
+      [14, -11],
+      [3, -4],
+    ])
+      oval(c, x, y, 1.4, 1.5, '#c07b75', '#794956', 0.6);
   }
   function fence(c) {
-    for (const y of [-15, -7]) {
-      poly(
-        c,
-        [
-          [-46, y],
-          [42, y - 3],
-          [42, y + 2],
-          [-46, y + 5],
-        ],
-        '#cfac76',
-        '#6b654c',
-        1.5,
-      );
-      line(c, 'M-44 ' + (y + 1) + ' L40 ' + (y - 2), '#efcf92', 1);
+    for (const y of [-15, -6]) {
+      path(c, `M-45 ${y}l89-3v3l-89 3Z`, '#42505b', '#202b37', 1.3);
+      line(c, `M-44 ${y}l88-3`, '#937b68', 0.8);
     }
-    for (const x of [-40, -21, 0, 21, 41]) {
-      poly(
-        c,
-        [
-          [x - 3, 1],
-          [x - 4, -21],
-          [x, -27],
-          [x + 4, -22],
-          [x + 4, 0],
-        ],
-        '#efce90',
-        '#70654d',
-        1.7,
-      );
-      line(c, 'M' + x + ' -21 L' + (x + 1) + ' -5', '#ba9a6c', 1);
-      oval(c, x, -12, 1, 1, '#907958', null);
-    }
+    for (const x of [-40, -20, 0, 20, 40])
+      local(c, x, -(x + 40) * 0.034, 1, 0, () => {
+        path(c, 'M-3 1l1-19-2-3 4-7 4 7-2 3 1 19Z', '#39454e', '#202834', 1.4);
+        path(c, 'M0 -27l-2 6 2 1Z', '#d3a468', null);
+        line(c, 'M-1 -16v13', '#b99a70', 0.9);
+      });
+    for (const x of [-30, -10, 10, 30])
+      local(c, x, -12, 1, 0, () => {
+        line(c, 'M-8 0q2-10 8-3q5-9 9 0', '#857a6c', 1.1);
+      });
   }
   function ticket(c) {
     oval(c, 9, -1, 55, 12, '#53705145', null);
@@ -115,15 +119,16 @@ window.Scenery = (() => {
         [50, -68],
         [33, -61],
       ],
-      '#c68a61',
+      '#614452',
       ink,
       2.1,
     );
-    box(c, -47, -64, 81, 64, 2, '#e9a578', ink, 2.7);
+    const wood = enamel(c, -46, -60, 34, -3, [[0,'#b2776b'], [.54,'#76485b'], [1,'#4f3c51']]);
+    box(c, -47, -64, 81, 64, 2, wood, ink, 2.7);
     for (let i = 0; i < 8; i++) {
-      box(c, -46 + i * 10, -26, 5.5, 24, 0, i % 2 ? '#f3cea1' : '#cf7458', null);
+      line(c, 'M' + (-46 + i * 10) + ' -27v24', '#cc967553', 1.1);
     }
-    box(c, -39, -61, 64, 30, 1, '#76564a', ink, 2.4);
+    box(c, -39, -61, 64, 30, 1, enamel(c,-31,-60,21,-32,[[0,'#f1ba78'],[.52,'#b97865'],[1,'#614657']]), ink, 2.4);
     path(c, 'M-38 -60 L-26 -60 L-31 -33 L-39 -32Z', '#bd6655', ink, 1.6);
     path(c, 'M24 -61 L13 -61 L17 -33 L24 -32Z', '#be6753', ink, 1.5);
     line(c, 'M-20 -59 L-20 -33 M10 -59 L10 -32', '#d6aa75', 1.8);
@@ -155,11 +160,11 @@ window.Scenery = (() => {
           [-43 + (i + 1) * 10, -87],
           [-43 + i * 10, -87],
         ],
-        i % 2 ? '#f9e1b0' : '#d96855',
+        i % 2 ? brass(c,x,-87,15,24) : enamel(c,x,-87,x+10,-64,[[0,'#d56a64'],[1,'#893e56']]),
         ink,
         0.7,
       );
-      path(c, 'M' + x + ' -66h11v7q-5.5 9 -11 0Z', i % 2 ? '#f6d9a6' : '#c75547', ink, 1.3);
+      path(c, 'M' + x + ' -66h11v7q-5.5 9 -11 0Z', i % 2 ? '#ccaa7e' : '#984a59', ink, 1.3);
     }
     poly(
       c,
@@ -176,151 +181,154 @@ window.Scenery = (() => {
     box(c, -35, -107, 61, 23, 5, '#a85443', ink, 2.3);
     box(c, -32, -104, 55, 16, 3, '#efd39a', ink, 1.2);
     label(c, 'TICKETS', -4, -95, 12, '#784634');
-    for (const x of [-31, 21]) oval(c, x, -96, 1, 1, '#a56541', null);
+    for (const y of [-103,-88]) for (const x of [-31,-19,-6,7,20]) {
+      glassLight(c,x,y,4,'#ffe19775');
+      oval(c,x,y,1.1,1.1,'#ffeaac',null);
+    }
     box(c, -37, -23, 58, 17, 2, '#dbb883', ink, 1.8);
     box(c, -34, -21, 52, 12, 1, '#f2d5a1', '#b1986d', 0.9);
     label(c, 'ADMIT ONE', -8, -14, 7, '#705b44', '', 'Arial');
     line(c, 'M37 -50 L45 -54 M37 -45 L45 -49 M37 -40 L45 -44', '#ad7554', 1.3);
   }
   function tent(c) {
-    oval(c, 9, 1, 85, 15, '#54745044', null);
-    path(c, 'M-77 -3 L-76 -54 Q0 -77 72 -54 L75 -3 Q4 18 -77 -3Z', '#f3d9a7', ink, 2.6);
-    for (let i = 0; i < 8; i++) {
-      let x = -76 + i * 19;
-      path(c, 'M' + x + ' -54h10l-1 59q-5 2 -9 -1Z', i % 2 ? '#d87859' : '#de8764', null);
-    }
-    path(c, 'M-18 5 Q-14 -23 -1 -55 Q12 -31 24 6Z', '#5d5047', ink, 2.4);
-    path(c, 'M-29 -52 Q-31 -20 -38 3 Q-24 4 -13 6 Q-8 -28 -1 -55Z', '#d95c46', ink, 2);
-    path(c, 'M-1 -55 Q11 -24 18 8 L36 5 Q23 -23 26 -52Z', '#e26c50', ink, 2);
-    line(c, 'M-30 -21 L-15 -17 M16 -18 L29 -22', '#f3c363', 3);
+    oval(c, 6, 3, 88, 14, '#15233565', null);
     path(
       c,
-      'M-95 -55 Q-60 -71 -41 -85 Q-16 -106 -2 -125 Q18 -99 42 -83 Q68 -68 90 -54 Q0 -32 -95 -55Z',
-      '#f5dca6',
-      ink,
-      3,
-    );
-    for (const [a, b] of [
-      [-95, -68],
-      [-42, -17],
-      [10, 38],
-      [64, 90],
-    ]) {
-      path(
-        c,
-        'M-2 -124 Q' +
-          a * 0.5 +
-          ' -78 ' +
-          a +
-          ' -55 Q' +
-          (a + b) / 2 +
-          ' ' +
-          (-48 + (85 - Math.abs(a)) * 0.15) +
-          ' ' +
-          b +
-          ' ' +
-          (-54 + (86 - Math.abs(b)) * 0.1) +
-          ' Q' +
-          b * 0.35 +
-          ' -82 -2 -124Z',
-        '#d76049',
-        ink,
-        1.5,
-      );
-    }
-    for (let i = 0; i < 11; i++) {
-      let x = -94 + i * 16.7,
-        y = -55 + 9 * Math.sin((i * Math.PI) / 10);
-      path(c, 'M' + x + ' ' + y + 'l17 1v7q-8 10 -16 0Z', i % 2 ? '#ecc795' : '#b94c40', ink, 1.4);
-    }
-    line(c, 'M-2 -124 L-2 -146', ink, 3);
-    path(c, 'M-1 -145 Q8 -150 17 -145 L25 -146 L16 -136 Q6 -140 -1 -134Z', '#e2684c', ink, 1.6);
-    oval(c, -2, -147, 2.7, 2.7, gold, ink, 1.2);
-    for (const [x, f] of [
-      [-91, -1],
-      [89, 1],
-    ]) {
-      line(c, 'M' + x + ' -53 L' + (x + f * 15) + ' -2', '#766b52', 1.3);
-      line(c, 'M' + (x + f * 15) + ' -6l2 9', '#6d5a40', 2.5);
-    }
-  }
-  function gondola(c, x, y, i) {
-    local(c, x, y, 1, 0, () => {
-      line(c, 'M0 0 L-6 13 M0 0 L7 13', '#4d5850', 1.8);
-      path(c, 'M-12 12 Q1 6 13 13 L12 17 L-12 17Z', i % 2 ? '#e5b958' : '#e58665', ink, 1.5);
-      box(c, -10, 17, 21, 11, 2, '#f2d9a5', ink, 1.4);
-      box(c, -7, 18, 6, 6, 1, '#6a8c86', ink, 0.9);
-      box(c, 2, 18, 6, 6, 1, '#73948b', ink, 0.9);
-      path(c, 'M-11 24 Q1 28 12 24 L10 31 Q1 35 -9 30Z', i % 2 ? '#6c9d91' : '#cc6650', ink, 1.6);
-      oval(c, 1, 0, 2.8, 2.8, '#f4c86b', ink, 1.2);
-    });
-  }
-  function wheel(c, angle = 0) {
-    oval(c, 14, 0, 82, 15, '#58765445', null);
-    poly(
-      c,
-      [
-        [-65, -1],
-        [67, -1],
-        [80, -7],
-        [67, -13],
-        [-54, -13],
-        [-72, -7],
-      ],
-      '#bc9f74',
-      ink,
-      2,
-    );
-    line(c, 'M-66 -5 L62 -5 L74 -9', '#edd3a0', 2);
-    const cy = -100,
-      r = 65;
-    oval(c, 6, cy + 1, r, r, null, '#4c695f', 5);
-    oval(c, 0, cy, r, r, null, ink, 5.5);
-    oval(c, 0, cy, r, r, null, '#d78562', 3);
-    oval(c, 0, cy, r - 8, r - 8, null, '#586c60', 2.8);
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - 0.16 + angle,
-        x = Math.cos(a) * r,
-        y = cy + Math.sin(a) * r;
-      line(c, 'M0 ' + cy + 'L' + x + ' ' + y, '#586b61', 2.4);
-      line(c, 'M5 ' + (cy + 1) + 'L' + (x + 5) + ' ' + (y + 1), '#91a18b', 1.1);
-      const n = a + Math.PI / 5;
-      line(c, 'M' + x + ' ' + y + 'L' + Math.cos(n) * 50 + ' ' + (cy + Math.sin(n) * 50), '#657869', 1.2);
-    }
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - 0.17 + angle;
-      gondola(c, Math.cos(a) * r, cy + Math.sin(a) * r, i);
-    }
-    poly(
-      c,
-      [
-        [-48, -7],
-        [-4, -105],
-        [5, -100],
-        [-36, -7],
-      ],
-      '#d9ae75',
+      'M-77 -45Q-3 -68 74 -47L76 -4Q14 13 -77 0Z',
+      enamel(c, -70, -49, 45, 11, [
+        [0, '#6b3547'],
+        [0.26, '#b44b52'],
+        [0.52, '#723449'],
+        [1, '#432b43'],
+      ]),
       ink,
       2.5,
     );
-    poly(
+    for (const x of [-71, -52, -35, 35, 53, 70]) {
+      path(c, `M${x} -45l5 2 3 39-7 1Z`, '#d78c63', null);
+      line(c, `M${x - 2} -40l1 37`, '#552c41', 1.4);
+    }
+    path(c, 'M-27 3Q-20 -31 -1 -52Q18 -26 29 4Z', '#26233a', ink, 2);
+    path(
       c,
-      [
-        [39, -7],
-        [-3, -104],
-        [5, -106],
-        [51, -10],
-      ],
-      '#c88c63',
-      ink,
-      2.4,
+      'M-14 3Q-10 -24 -1 -33Q12 -18 14 4Z',
+      enamel(c, 0, -30, 0, 4, [
+        [0, '#30243b'],
+        [0.72, '#804452'],
+        [1, '#d68558'],
+      ]),
+      null,
     );
-    line(c, 'M-39 -13 L0 -97 M44 -14 L3 -95', '#f3d49c', 2);
-    line(c, 'M-23 -48 L26 -48', '#685e4c', 4);
-    line(c, 'M-22 -48 L25 -48', '#d6ac73', 2);
-    oval(c, 1, cy, 10, 10, '#ae5c44', ink, 2.8);
-    star(c, 1, cy, 7, gold, ink, 1, 5, 0.48);
-    for (const x of [-48, 35]) box(c, x, -8, 15, 8, 1, '#b69d75', ink, 1.7);
+    for (const s of [-1, 1])
+      local(c, 0, 0, 1, 0, () => {
+        c.scale(s, 1);
+        path(c, 'M0 -51Q8 -26 18 4L37 2Q22 -20 28 -48Z', '#b94a52', ink, 1.8);
+        path(c, 'M7 -42Q11 -9 19 3L24 2Q15 -22 14 -40Z', '#e87960', null);
+        line(c, 'M18 -19l12-3m-7 3 5 7 3-1', '#f4c47b', 1.4);
+      });
+    const edges = [-95, -71, -46, -22, 0, 25, 49, 72, 91];
+    const edgeY = (x) => -43 - Math.abs(x) * 0.13;
+    for (let i = 0; i < edges.length - 1; i++) {
+      const l = edges[i],
+        r = edges[i + 1],
+        yl = edgeY(l),
+        yr = edgeY(r);
+      const fabric = i % 2 ? ['#e3ba82', '#a76c76', '#664559'] : ['#ee8167', '#a64257', '#5d2f4c'];
+      path(
+        c,
+        `M-2 -126Q${l * 0.51} -78 ${l} ${yl}Q${(l + r) / 2} ${(yl + yr) / 2 + 3} ${r} ${yr}Q${r * 0.42} -79 -2 -126Z`,
+        enamel(c, l, -113, r + 14, -43, [
+          [0, fabric[0]],
+          [0.48, fabric[1]],
+          [1, fabric[2]],
+        ]),
+        ink,
+        1.65,
+      );
+      line(c, `M-2 -123Q${l * 0.48} -78 ${l + 2} ${yl - 1}`, '#f9c384', 1.05);
+      const mx = (l + r) * 0.38,
+        my = edgeY(mx) - 11;
+      if (i % 2 === 0) star(c, mx, my, 3.1, '#ffcf86', null, 0, 4, 0.35);
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = -94 + i * 15.4,
+        y = edgeY(x);
+      path(c, `M${x} ${y}l15 1v5l-7 6-8-6Z`, i % 2 ? '#59324b' : '#974654', '#342b40', 1.15);
+      line(c, `M${x + 2} ${y + 5}l6 4 5-3`, '#e7b878', 1.1);
+      oval(c, x + 7, y + 11, 1.1, 1.7, '#f6cc85', null);
+    }
+    for (const s of [-1, 1]) {
+      line(c, `M${s * 91} -53L${s * 104} -2`, '#b99979', 1);
+      line(c, `M${s * 104} -5v5`, '#c89567', 2.1);
+    }
+    line(c, 'M-2 -125v-22', ink, 3);
+    path(c, 'M0 -147Q9 -152 19 -146L28 -148L20 -139Q8 -143 0 -136Z', '#bc4f59', ink, 1.4);
+    line(c, 'M1 -145q9-3 16 0', '#f5c077', 1);
+    star(c, -2, -147, 4, '#edbf73', ink, 1);
+  }
+  function gondola(c, x, y, i) {
+    local(c, x, y, 1, 0, () => {
+      const hull = i % 2 ? '#22736e' : '#a83f53';
+      line(c, 'M-7 12L0 0L8 12', '#232c38', 2.5);
+      line(c, 'M-6 12L0 1L7 12', '#cb9a69', 1);
+      oval(c, 0, 0, 2.6, 2.6, gold, ink, 1);
+      path(c, 'M-13 13L-9 10L0 6L10 10L14 13L12 16H-11Z', hull, ink, 1.7);
+      line(c, 'M-11 13Q0 10 12 13', '#f9ce87', 1.1);
+      const windowLight = enamel(c, -5, 15, 4, 27, [
+        [0, '#fff2ad'],
+        [0.45, '#f2bb6b'],
+        [1, '#c37a68'],
+      ]);
+      path(c, 'M-10 15H11L10 26L-9 26Z', windowLight, ink, 1.6);
+      line(c, 'M0 15v10', '#5c454a', 1.6);
+      path(c, 'M-12 23Q0 26 13 22L11 29L5 32H-5L-10 29Z', hull, ink, 1.6);
+      path(c, 'M-9 25Q0 28 10 24L6 28Q-1 31 -7 28Z', '#edb778', null);
+      star(c, 1, 28, 2.5, cream, null, 0, 4, 0.36);
+    });
+  }
+  function wheel(c, angle = 0) {
+    const cy = -100,
+      radius = 65;
+    oval(c, 9, 1, 79, 13, '#16293863', null);
+    path(c, 'M-72 -6L-59 -14H60L78 -8L68 -1H-61Z', '#4a4554', ink, 2.3);
+    line(c, 'M-68 -7H59l13-2', '#e0ac6e', 1.8);
+    // Each spoke is a lancet of coloured glass with a brass spine. The cars hang vertically.
+    oval(c, 4, cy + 1, radius, radius, null, '#273844', 5);
+    oval(c, 0, cy, radius, radius, null, ink, 5.5);
+    oval(c, 0, cy, radius, radius, null, '#c98767', 3);
+    oval(c, 0, cy, 56, 56, null, '#568a85', 2.6);
+    for (let i = 0; i < 10; i++) {
+      const turn = angle + (i * Math.PI) / 5 - 0.17;
+      local(c, 0, cy, 1, turn, () => {
+        path(c, 'M11 0L34 -6L54 0L36 4Z', i % 2 ? '#426766' : '#745460', '#2c3946', 1.5);
+        path(c, 'M12 0L34 -5L43 -2Z', i % 2 ? '#81a491' : '#b38778', null);
+        line(c, 'M4 0H64M54 0L60 17L46 27', '#c7aa7c', 1);
+        path(c, 'M51 0l4-3 4 3-4 3Z', '#edc48f', null);
+      });
+    }
+    oval(c, 0, cy, 19, 19, '#334c55', '#c69b6d', 1.8);
+    for (let i = 0; i < 10; i++) {
+      const turn = angle + (i * Math.PI) / 5 - 0.17;
+      gondola(c, Math.cos(turn) * radius, cy + Math.sin(turn) * radius, i);
+    }
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      path(c, 'M-3 -101L4 -104L50 -10L46 -6H36Z', '#344a53', ink, 2);
+      path(c, 'M3 -99L45 -10H41Z', '#a38473', null);
+      line(c, 'M0 -99L39 -10', '#e6be80', 1.6);
+      for (let i = 1; i <= 5; i++) oval(c, i * 7.4, -99 + i * 17, 1, 1, gold, null);
+      box(c, 34, -10, 17, 8, 1.4, '#655c63', ink, 1.8);
+      c.restore();
+    }
+    line(c, 'M-22 -47H23', ink, 5);
+    line(c, 'M-22 -48H23', '#b69773', 1.8);
+    local(c, 0, cy, 1, angle, () => {
+      star(c, 0, 0, 17, brass(c, -14, -14, 28, 28), ink, 1.6, 10, 0.76);
+      oval(c, 0, 0, 10.5, 10.5, '#924452', ink, 1.2);
+      star(c, 0, 0, 8.8, '#ffdd8d', ink, 1, 5, 0.45);
+      oval(c, 0, 0, 2, 2, '#fff5c4', null);
+    });
     local(c, -1, -6, 0.87, 0, () => fence(c));
   }
   function wheelTable(c, boss = false, p = 0) {
@@ -392,14 +400,15 @@ window.Scenery = (() => {
     box(c, -5, -4, 9, 5, 2, '#b19061', ink, 1);
   }
   function lamp(c) {
-    oval(c, 3, 0, 9, 3, '#4c665559', null);
-    box(c, -5, -4, 11, 5, 2, '#827755', ink, 1.8);
-    box(c, -2, -42, 4, 40, 1, '#7d8d7c', ink, 1.7);
-    box(c, -4, -12, 8, 5, 1, '#c8ac77', ink, 1.3);
-    path(c, 'M-5 -40 L-8 -54 L7 -54 L5 -40Z', '#ffe4a1', ink, 2);
-    line(c, 'M0 -52 L0 -41', '#bc9b64', 1);
-    path(c, 'M-10 -54 L-4 -60 L3 -61 L10 -54Z', '#739082', ink, 1.8);
-    oval(c, 0, -62, 2, 3, '#cfa85e', ink, 1.2);
+    oval(c, 3, 0, 9, 3, '#17273866', null);
+    path(c, 'M-6 0l1-5 3-3v-29l-3-4v-3h10v3l-3 4v29l3 3 1 5Z', brass(c, -5, -43, 12, 45), ink, 1.6);
+    glassLight(c, 0, -50, 17, '#edb85a69');
+    path(c, 'M-8 -57l8-4 8 4-3 16-5 3-5-4Z', '#704d4a', ink, 1.6);
+    path(c, 'M-6 -55l5 1v12l-3-1Z', '#fff3b2', null);
+    path(c, 'M1 -54l5-2-2 12-3 2Z', '#efb05b', null);
+    path(c, 'M-11 -57l5-3 4-5h3l4 5 5 3-9 3Z', '#3b5360', ink, 1.5);
+    line(c, 'M-8 -57l5-3 2-3', '#e1bb83', 0.9);
+    star(c, 0, -65, 3.2, gold, ink, 0.8);
   }
   function sign(c) {
     box(c, -3, -45, 6, 46, 1, '#b39262', ink, 1.7);
@@ -454,6 +463,7 @@ window.Scenery = (() => {
     wheel(c, angle);
     for (let i = 0; i < 32; i++) {
       const a = (i * Math.PI) / 16;
+      if (i % 2 === 0) glassLight(c, Math.cos(a)*65, -100+Math.sin(a)*65, 5, '#ffe29672');
       oval(
         c,
         Math.cos(a) * 65,
@@ -511,12 +521,14 @@ window.Scenery = (() => {
       );
     }
     box(c, -37, -34, 74, 6, 2, '#b58c60', ink, 1.8);
-    box(c, -28, -64, 55, 29, 2, '#a8b5a0', ink, 1.6);
+    const glass = enamel(c,-27,-63,26,-35,[[0,'#8caa99'],[.35,'#4a747a'],[1,'#364658']]);
+    box(c, -28, -64, 55, 29, 2, glass, ink, 1.6);
     for (let j = 0; j < 33; j++) {
       const x = -22 + (j % 10) * 4.9,
         y = -39 - Math.floor(j / 10) * 3.6 + Math.sin(j * 7) * 1.8;
       oval(c, x, y, 3.1, 3.2, j % 3 ? '#f6d98b' : '#e9bd67', '#b58e5c', 0.65);
     }
+    line(c,'M-23 -51l8-10m-4 13 8-10m17 2 5-6','#e4edd28a',1.4);
     for (const x of [-29, 26]) box(c, x, -75, 3, 41, 1, '#bc996c', ink, 1.2);
     path(c, 'M-40 -68Q-20 -86 -2 -90 Q20 -83 39 -68 L37 -63 Q0 -68 -40 -62Z', '#e5be79', ink, 2);
     for (let i = 0; i < 7; i++) {
@@ -536,14 +548,17 @@ window.Scenery = (() => {
   function pond(c) {
     const rim =
       'M-72 -6 C-83 -19 -60 -35 -34 -34 C-11 -47 12 -36 29 -33 C62 -36 86 -21 77 -9 C84 6 57 14 29 16 C5 27 -20 18 -39 17 C-66 16 -81 7 -72 -6Z';
-    path(c, rim, '#b6ac85', '#748b6f', 2.4);
+    path(c, rim, enamel(c,-63,-34,55,17,[[0,'#aca486'],[.5,'#6b7175'],[1,'#444b5c']]), '#2c3c48', 2.4);
     c.save();
     c.scale(0.91, 0.84);
-    path(c, rim, '#77a8a1', '#627f71', 2.1);
+    path(c, rim, enamel(c,-64,-24,56,18,[[0,'#294453'],[.5,'#366d78'],[1,'#5d9995']]), '#344c58', 2.1);
     const clip = new Path2D(rim);
     c.clip(clip);
-    path(c, 'M-86 -7 Q-44 -26 -18 -21 Q14 -29 39 -21 Q65 -24 84 -14 L84 -45 L-86 -45Z', '#628f89', null);
-    path(c, 'M-74 5 Q-48 13 -21 6 T35 -1 T86 0 L85 17 L-75 27Z', '#9dbbb0', null);
+    path(c, 'M-86 -7 Q-44 -26 -18 -21 Q14 -29 39 -21 Q65 -24 84 -14 L84 -45 L-86 -45Z', '#263e52', null);
+    path(c, 'M-74 5 Q-48 13 -21 6 T35 -1 T86 0 L85 17 L-75 27Z', '#65a1a14c', null);
+    for (const [x,y,w] of [[20,-19,9],[11,-16,19],[16,-13,11],[8,-10,21],[13,-7,12]]) {
+      path(c,`M${x} ${y}q${w/2} -1 ${w} 0l-4 1h-8Z`,'#f3c99773',null);
+    }
     // The boat's reflection is projected about the waterline and clipped to the pond.
     function boat() {
       path(

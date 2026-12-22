@@ -66,8 +66,25 @@ export async function verifyCombat(page, browser) {
   const mobile = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   try {
     await mobile.goto(new URL('../index.html?renderer=canvas', import.meta.url).href);
+    await mobile.locator('#choose-stage').tap();
+    await mobile.locator('.stage-ticket').filter({ hasText: '星灯轮盘场' }).tap();
+    await mobile.getByText('高压', { exact: true }).tap();
+    await mobile.locator('#enter-stage').tap();
+    assert.deepEqual(await mobile.evaluate(() => [Game.state.stageId, Game.state.difficultyId,
+      Game.state.encounters.map(e => e.type)]), ['roulette', 'expert', ['roulette', 'bossSlot', 'tarot']]);
+    assert.ok(await mobile.getByRole('heading', { name: '星灯轮盘场' }).isVisible());
+    await mobile.evaluate(() => {
+      Object.assign(Game.state, { enemies: [], drops: [], coins: 10, spawnIn: 999 });
+    });
+    await mobile.keyboard.press('b');
+    assert.deepEqual(await mobile.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.phase,
+      document.querySelector('dialog').open]), [1, 5, 'playing', false]);
+    await mobile.waitForFunction(() => Game.state.time > Game.state.spinUntil + 0.2);
+    await mobile.locator('#touch-spin').tap();
+    assert.deepEqual(await mobile.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.phase,
+      document.querySelector('dialog').open]), [2, 0, 'playing', false]);
     const field = mobile.locator('#viewport');
-    assert.equal(await mobile.locator('#viewport button').count(), 1);
+    assert.ok(await mobile.locator('#story-action').isHidden());
     const dash = mobile.getByRole('button', { name: '冲刺', exact: true });
     await field.scrollIntoViewIfNeeded();
     const area = await field.boundingBox(), button = await dash.boundingBox();
@@ -83,6 +100,13 @@ export async function verifyCombat(page, browser) {
     await send('touchStart', [move, dashTouch]);
     await mobile.waitForFunction(() => Game.held.x > 0.8 && Game.state.player.dashCd > 0);
     await send('touchEnd', []);
+    await mobile.locator('#pause').tap();
+    await mobile.getByRole('button', { name: '重新选关' }).tap();
+    await mobile.locator('#booking-back').tap();
+    assert.ok(await mobile.getByRole('button', { name: '继续游园' }).isVisible());
+    await mobile.getByRole('button', { name: '返回主菜单' }).tap();
+    await mobile.getByRole('button', { name: '结束本局并返回主菜单' }).tap();
+    assert.ok(await mobile.locator('#title-screen').isVisible());
   } finally {
     await mobile.close();
   }

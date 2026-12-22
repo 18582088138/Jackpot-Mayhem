@@ -15,10 +15,12 @@ export async function verifyWeapons(page) {
       );
       if (previews.length !== pool.length || !previews.includes(id) || previews.includes('cards'))
         throw Error('First-spin preview failed for ' + id);
+      Game.resume();
+      Game.begin();
       s.coins = Game.mode.spinCost;
       try {
         Math.random = () => (pool.indexOf(id) + 0.5) / pool.length;
-        if (Game.drawPrize()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
+        if (Game.spin()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
           throw Error('Prize pool failed for ' + id);
       } finally {
         Math.random = random;
@@ -41,8 +43,6 @@ export async function verifyWeapons(page) {
       s.enemies = [target];
       s.drops = [];
       s.spawnIn = 99;
-      Game.resume();
-      Game.begin();
       for (let i = 0; i < 24 && target.hp === 10000; i++) advance();
       if (!(target.hp < 10000)) throw Error('No combat hit for ' + id);
       if (['chain', 'nova'].includes(w.style) && !s.fx.some((fx) => fx.kind === 'cast' && fx.weapon === id))
@@ -70,17 +70,38 @@ export async function verifyProgression(page) {
   const checked = await page.evaluate(() => {
     const mode = Game.mode,
       canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 80;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    function checkSilhouette(id, rank, pixels, previous) {
+      if (!previous) return;
+      let changed = 0, occupied = 0;
+      for (let i = 3; i < pixels.length; i += 4) {
+        const here = pixels[i] > 80, before = previous[i] > 80;
+        if (here || before) occupied++;
+        if (here !== before) changed++;
+      }
+      if (!occupied || changed / occupied < .09) throw Error('Indistinct silhouettes ' + id + ' Lv.' + rank);
+    }
     for (const [id, base] of Object.entries(Catalog.weapons)) {
       const art = new Set();
       let previous;
+      let previousPixels;
       for (let level = 1; level <= Progression.maxLevel; level++) {
         const w = Progression.weapon(id, level);
         if (previous && !(w.damage > previous.damage && w.cooldown < previous.cooldown))
           throw Error('Weapon growth ' + id + ' Lv.' + level);
-        c.clearRect(0, 0, 80, 80);
-        c.drawImage(Art.symbolTile(id, level), 0, 0, 80, 80);
+        const tile = Art.symbolTile(id, level);
+        canvas.width = tile.width;
+        canvas.height = tile.height;
+        c.drawImage(tile, 0, 0);
+        const { width, height } = canvas;
+        const pixels = c.getImageData(0, 0, width, height).data;
+        checkSilhouette(id,level,pixels,previousPixels);
+        previousPixels = pixels;
+        const opaque = (x, y) => pixels[4 * (y * width + x) + 3] > 64;
+        for (let x = 0; x < width; x++)
+          if (opaque(x, 0) || opaque(x, height - 1)) throw Error('Clipped weapon trim ' + id + ' Lv.' + level);
+        for (let y = 0; y < height; y++)
+          if (opaque(0, y) || opaque(width - 1, y)) throw Error('Clipped weapon trim ' + id + ' Lv.' + level);
         art.add(canvas.toDataURL());
         previous = w;
       }
@@ -106,6 +127,18 @@ export async function verifyProgression(page) {
       const hits = (10000 - target.hp) / w.damage;
       if (hits < 0.99 || Math.abs(hits - Math.round(hits)) > 0.001) throw Error('Lv.6 damage ' + id);
     }
+    for (const [id, route] of Object.entries(Evolution.mobs)) {
+      if (new Set(route.names).size !== Progression.maxLevel) throw Error('Missing mob form ' + id);
+      canvas.width = canvas.height = 80;
+      let previous;
+      for (let level = 1; level <= Progression.maxLevel; level++) {
+        c.clearRect(0, 0, 80, 80);
+        Art.portrait(c,Evolution.skin(id,level),80,80);
+        const pixels = c.getImageData(0,0,80,80).data;
+        checkSilhouette(id,level,pixels,previous);
+        previous = pixels;
+      }
+    }
     for (const difficulty of Object.keys(Catalog.difficulties)) {
       const s = Game.reset(difficulty);
       s.weapons = {};
@@ -121,6 +154,8 @@ export async function verifyProgression(page) {
         const expected = Progression.enemy(Catalog.enemies[e.type], wave, mode, s.difficulty);
         if (
           e.spawnWave !== wave ||
+          e.skin !== Evolution.skin(Catalog.enemies[e.type].skin, wave) ||
+          e.r !== expected.radius ||
           e.maxHp !== expected.hp ||
           e.damage !== expected.damage ||
           e.speed !== expected.speed
@@ -179,12 +214,16 @@ export async function verifyAtlas(browser, port) {
       const before = await plate.evaluate((c) => c.toDataURL());
       await page.getByRole('button', { name: 'Lv.6', exact: true }).click();
       assert.notEqual(await plate.evaluate((c) => c.toDataURL()), before);
-      assert.equal(await page.locator('.stat-list dd').first().innerText(), '100+12');
+      assert.equal(await page.locator('.stat-list dd').first().innerText(), '112+19.44');
+      assert.match(await page.locator('.record-finish').innerText(), /皇家晶冠果/);
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('#record').open);
       await page.locator('.entry[data-key="mob-die"]').click();
+      const startingDie = await plate.evaluate((c) => c.toDataURL());
       await page.getByRole('button', { name: '第 6 波', exact: true }).click();
-      assert.equal(await page.locator('.stat-list dd').first().innerText(), '47+17');
+      assert.notEqual(await plate.evaluate((c) => c.toDataURL()), startingDie);
+      assert.match(await page.locator('.record-finish').innerText(), /骰塔巨像/);
+      assert.equal(await page.locator('.stat-list dd').first().innerText(), '54+6');
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('#record').open);
       const cards = page.locator('.entry');

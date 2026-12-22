@@ -32,143 +32,113 @@ window.World = (() => {
     for (const [d, w] of roads) line(ctx, d, color, w + extra);
     ctx.restore();
   }
-  function paint() {
-    c.fillStyle = '#a9bd86';
-    c.fillRect(0, 0, W, H);
-    // Broad overlapping paper cuts, then clipped crosshatching and clustered grass blades.
-    for (let i = 0; i < 570; i++) {
-      let x = range(0, W),
-        y = range(0, H),
-        rx = range(15, 80),
-        ry = range(6, 30);
-      let pts = [];
-      for (let j = 0; j < 13; j++) {
-        let a = (j / 13) * Math.PI * 2;
-        pts.push([x + Math.cos(a) * rx * range(0.8, 1.12), y + Math.sin(a) * ry * range(0.78, 1.15)]);
+  function paving() {
+    // Staggered, chipped edges. The pattern follows a shallow isometric plane through every junction.
+    const swatch = document.createElement('canvas');
+    swatch.width = 192;
+    swatch.height = 96;
+    const g = swatch.getContext('2d'),
+      stones = ['#5b5364', '#645969', '#595463', '#685c69', '#615968', '#585363'];
+    g.fillStyle = '#494452';
+    g.fillRect(0, 0, 192, 96);
+    for (let row = 0; row < 6; row++)
+      for (let col = -1; col < 5; col++) {
+        const x = 48 * col + (row % 2) * 24,
+          y = row * 16,
+          seed = ((col + 4) % 4) * 5 + row * 3;
+        path(g, `M${x + 3} ${y + 1}h40l4 2v9l-3 3h-40l-3-2v-9Z`, stones[seed % 6], null);
+        line(g, `M${x + 3} ${y + 4}l2-2h${18 + (seed % 14)}`, '#94808a58', 0.9);
+        line(g, `M${x + 43} ${y + 14}l3-2v-4`, '#37364088', 1);
+        if (seed % 5 === 0) line(g, `M${x + 10} ${y + 1}l5 3-1 3 4 2`, '#4e4655', 0.8);
       }
-      poly(c, pts, ['#9cb781', '#a1b983', '#b1c48d', '#b5c58a', '#a2b987'][i % 5], null);
+    const pattern = c.createPattern(swatch, 'repeat');
+    pattern.setTransform(new DOMMatrix([1, -0.17, 0.51, 0.85, 0, 0]));
+    return pattern;
+  }
+  function lamplight(x, y, rx, ry, color) {
+    c.save();
+    c.translate(x, y);
+    c.scale(rx, ry);
+    const light = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    light.addColorStop(0, color);
+    light.addColorStop(1, '#ffb15000');
+    oval(c, 0, 0, 1, 1, light, null);
+    c.restore();
+  }
+  function paint() {
+    c.fillStyle = '#2b4046';
+    c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 650; i++) {
+      const x = range(0, W),
+        y = range(0, H),
+        rx = range(23, 82),
+        ry = range(8, 25);
+      const pts = [];
+      for (let j = 0; j < 11; j++) {
+        const a = (j * Math.PI * 2) / 11;
+        pts.push([x + Math.cos(a) * rx * range(0.75, 1.1), y + Math.sin(a) * ry * range(0.75, 1.1)]);
+      }
+      poly(c, pts, ['#293c43', '#2f4548', '#30474a', '#344a4b', '#283c44'][i % 5], null);
     }
-    paintRoads(c, '#81946b', 9);
-    paintRoads(c, '#c2bd88', 5);
-    paintRoads(c, '#e2ca97', 0);
-    paintRoads(c, '#e8d3a3', -14);
+    paintRoads(c, '#1d303a', 12);
+    paintRoads(c, '#8c7964', 6);
+    paintRoads(c, '#524957', 2);
+    paintRoads(c, '#a28a6b', -5);
+    paintRoads(c, paving(), -8);
     const mask = document.createElement('canvas');
     mask.width = W;
     mask.height = H;
     const m = mask.getContext('2d', { willReadFrequently: true });
-    paintRoads(m, '#fff', 1);
+    paintRoads(m, '#fff', 6);
     const bits = m.getImageData(0, 0, W, H).data;
     const isRoad = (x, y) => bits[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 127;
-    for (let i = 0; i < 15800; i++) {
-      const x = range(5, W - 10),
-        y = range(5, H - 10),
-        road = isRoad(x, y);
-      if (road) {
-        if (i % 3 === 0) {
-          c.fillStyle = i % 2 ? '#c9b489' : '#f0ddb3';
-          c.fillRect(x, y, range(1, 3), 1);
-        }
-        if (i % 21 === 0) {
-          const w = range(4, 9);
-          path(
-            c,
-            'M' + x + ' ' + y + 'q' + w * 0.4 + ' -2 ' + w + ' 0l-1 2h-' + (w - 2) + 'Z',
-            '#d5c097',
-            null,
-          );
-        }
-        if (i % 64 === 0) line(c, 'M' + x + ' ' + y + 'l6 -1m1 2l4 -1', '#cab78f', 1);
-      } else {
-        if (i % 5 === 0) {
-          line(
-            c,
-            'M' + x + ' ' + y + 'q-3 -3 -2 -5m3 5q2 -5 4 -6m-1 6l3 -2',
-            i % 2 ? '#779975' : '#8ca779',
-            1.35,
-          );
-        } else if (i % 4 === 0) {
-          c.fillStyle = '#c5cd94';
-          c.fillRect(x, y, 3, 1.5);
-        } else {
-          c.fillStyle = i % 3 ? '#96ae7e' : '#bac88d';
-          c.fillRect(x, y, 1.3, 1.3);
-        }
-        if (i % 85 === 0) {
-          for (let j = 0; j < 3; j++) {
-            const fx = x + range(-8, 8),
-              fy = y + range(-3, 3);
-            line(c, 'M' + fx + ' ' + fy + 'l1 -5', '#75976e', 1);
-            for (let k = 0; k < 5; k++)
-              oval(
-                c,
-                fx + Math.cos(k * 1.26) * 2,
-                fy - 5 + Math.sin(k * 1.26) * 1.7,
-                1.7,
-                1.1,
-                i % 2 ? '#f4e8b1' : '#e6a683',
-                null,
-              );
-            oval(c, fx, fy - 5, 1.15, 1.1, '#d8ac4c', null);
-          }
+    for (let i = 0; i < 8900; i++) {
+      const x = range(10, W - 10),
+        y = range(10, H - 10);
+      if (isRoad(x, y)) {
+        if (i % 40 === 0) line(c, `M${x} ${y}l6-2m-3 3l4-1`, '#b9a19a4a', 0.9);
+        continue;
+      }
+      c.fillStyle = i % 3 ? '#3a5151' : '#21363e';
+      c.fillRect(x, y, range(1, 3), 1);
+      if (i % 4 === 0) {
+        path(c, `M${x - 6} ${y - 1}l-3-5 5 3 1-7 2 7 5-5-3 7Z`, '#476258', null);
+        line(c, `M${x - 4} ${y - 2}l2 1 1-4`, '#738370', 0.8);
+      }
+      if (i % 62 === 0) {
+        for (let j = 0; j < 3; j++) {
+          const fx = x + range(-8, 8),
+            fy = y + range(-3, 3);
+          line(c, `M${fx} ${fy}l2-5`, '#648275', 1);
+          path(c, `M${fx - 1} ${fy - 6}l2-2 2 1 1 2-3 2Z`, i % 2 ? '#bc968c' : '#b8b594', null);
         }
       }
     }
-    for (let i = 0; i < 7500; i++) {
-      const x = range(0, W),
-        y = range(0, H);
-      c.fillStyle = i % 2 ? '#fff3bd1c' : '#5b5b4910';
-      c.fillRect(x, y, 1, 1);
+    for (const [id, dx, dy, z] of map.landmarks) {
+      if (id === 'lamp') lamplight(ox + dx - 7 * z, oy + dy + 8 * z, 82 * z, 42 * z, '#ffc76f52');
+      if (['tent', 'wheel', 'ticket', 'popcorn'].includes(id))
+        lamplight(ox + dx, oy + dy + 12 * z, 125 * z, 55 * z, '#e4966650');
     }
-    // A faded, screen-printed compass marks the midway crossroads.
     c.save();
     c.translate(ox + 5, oy + 19);
-    c.scale(1, 0.58);
-    oval(c, 0, 0, 66, 66, '#dec18d', '#be9f71', 1.4);
-    oval(c, 0, 0, 61, 61, null, '#f7dda7', 2.6);
-    for (let i = 0; i < 24; i++) {
-      const a = (i * Math.PI) / 12;
-      local(c, Math.cos(a) * 56, Math.sin(a) * 56, 1, a + Math.PI * 0.5, () =>
-        poly(
-          c,
-          [
-            [-2, 0],
-            [0, -3],
-            [2, 0],
-            [0, 3],
-          ],
-          i % 2 ? '#b59168' : '#d3ac74',
-          null,
-        ),
-      );
-    }
-    oval(c, 0, 0, 48, 48, null, '#c49e6c', 1.1);
-    star(c, 0, 0, 44, '#ca9d68', '#b89467', 1.5, 8, 0.49);
-    star(c, 0, 0, 34, '#eacf99', null, 0, 8, 0.51);
+    c.scale(1, 0.61);
+    oval(c, 1, 3, 70, 70, '#393644', '#393a46', 2);
+    oval(c, 0, 0, 68, 68, '#766478', '#c1a481', 2);
+    oval(c, 0, 0, 62, 62, '#4c495c', '#a28b76', 1.5);
+    for (let i = 0; i < 32; i++)
+      local(c, 0, 0, 1, (i * Math.PI) / 16, () => {
+        line(c, 'M0 -65v4', i % 4 ? '#ab947c' : '#e0bd82', i % 4 ? 0.9 : 2.1);
+        if (i % 4 === 0) path(c, 'M0 -58l3 5-3 4-3-4Z', '#a79380', null);
+      });
+    for (let i = 0; i < 8; i++)
+      local(c, 0, 0, 1, (i * Math.PI) / 4, () => {
+        const r = i % 2 ? 30 : 47;
+        path(c, `M0 ${-r}L8 -9L0 0Z`, '#c3a07b', '#635563', 1);
+        path(c, `M0 ${-r}L-8 -9L0 0Z`, '#82707c', '#635563', 1);
+      });
+    oval(c, 0, 0, 9, 9, '#b4946c', '#625568', 1.5);
+    star(c, 0, 0, 6, '#5f5369', null);
     c.restore();
-    for (let i = 0; i < 360; i++) {
-      const x = range(10, W - 12),
-        y = range(10, H - 12);
-      if (isRoad(x, y)) {
-        c.save();
-        c.globalAlpha = 0.28;
-        local(c, x, y, range(0.28, 0.55), range(-0.55, 0.55), () => {
-          if (i % 3) star(c, 0, 0, 7, '#ae8d60', null);
-          else
-            poly(
-              c,
-              [
-                [-4, 0],
-                [0, -6],
-                [4, 0],
-                [0, 6],
-              ],
-              '#b88663',
-              null,
-            );
-        });
-        c.restore();
-      }
-    }
     // Hand-laid stepping stones at the approaches to each ride.
     for (const [name, dx, dy, z] of map.landmarks) {
       if (!['wheel', 'ticket', 'tent', 'roulette'].includes(name)) continue;
@@ -184,8 +154,8 @@ window.World = (() => {
             [x + 3 * z, y + 4 * z],
             [x - 6 * z, y + 3 * z],
           ],
-          j % 3 ? '#c3b88d' : '#d6c9a1',
-          '#9a9876',
+          j % 3 ? '#716877' : '#827381',
+          '#454653',
           0.7,
         );
       }
@@ -199,10 +169,11 @@ window.World = (() => {
     const a = document.createElement('canvas');
     a.width = 280;
     a.height = 245;
-    const v = a.getContext('2d');
+    const v = a.getContext('2d', { willReadFrequently: true });
     v.translate(140, 211);
     if (type === 'wheel') Scenery.wheel(v, (frame * Math.PI) / 100);
     else Scenery[type](v);
+    Art.finishSurface(a, 1);
     Art.cacheRaster(propCache, key, a);
     return a;
   }
@@ -232,25 +203,63 @@ window.World = (() => {
       rx: { wheel: 57, ticket: 41, tent: 66, roulette: 45, tree: 10, pond: 70, popcorn: 31 }[p.type] * p.s,
       ry: { wheel: 12, ticket: 15, tent: 22, roulette: 15, tree: 7, pond: 22, popcorn: 9 }[p.type] * p.s,
     }));
-  const collisionCells = new Map();
   const cellColumns = Math.ceil(W / 128) + 2;
-  for (const solid of solids) {
-    const left = Math.floor((solid.x - solid.rx - 40) / 128);
-    const right = Math.floor((solid.x + solid.rx + 40) / 128);
-    const top = Math.floor((solid.y - solid.ry - 40) / 128);
-    const bottom = Math.floor((solid.y + solid.ry + 40) / 128);
-    for (let y = top; y <= bottom; y++) {
-      for (let x = left; x <= right; x++) {
-        const key = x + y * cellColumns;
-        if (!collisionCells.has(key)) collisionCells.set(key, []);
-        collisionCells.get(key).push(solid);
+  function indexSolids(shapes) {
+    const cells = new Map();
+    for (const solid of shapes) {
+      const left = Math.floor((solid.x - solid.rx - 40) / 128);
+      const right = Math.floor((solid.x + solid.rx + 40) / 128);
+      const top = Math.floor((solid.y - solid.ry - 40) / 128);
+      const bottom = Math.floor((solid.y + solid.ry + 40) / 128);
+      for (let y = top; y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const key = x + y * cellColumns;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(solid);
+        }
       }
     }
+    return cells;
+  }
+  const parkCells = indexSolids(solids);
+  let activeCells = parkCells,
+    activeProps = props,
+    storyLayout = null,
+    storyFloor = null;
+  function setStoryArea(area) {
+    area = area ?? null;
+    if ((storyLayout?.area ?? null) === area) return area;
+    if (area === null) {
+      storyLayout = null;
+      activeProps = props;
+      activeCells = parkCells;
+      return null;
+    }
+    if (area !== 'plaza' && area !== 'finale' && !Object.hasOwn(StoryPark.venues, area))
+      throw new RangeError('Unknown story area ' + area);
+    const layout = StoryScenery.create(area, StoryPark, ox, oy);
+    if (area === 'plaza') {
+      activeProps = [...props, ...layout.props].sort((a, b) => a.y - b.y);
+      activeCells = parkCells;
+    } else {
+      // Reuse one indoor surface across changes of venue; the original park stays intact.
+      if (!storyFloor) {
+        storyFloor = document.createElement('canvas');
+        storyFloor.width = W;
+        storyFloor.height = H;
+      }
+      StoryScenery.paint(storyFloor, layout);
+      activeProps = layout.props;
+      activeCells = indexSolids(layout.solids);
+    }
+    storyLayout = layout;
+    return area;
   }
   function confine(b, r = 11) {
     b.x = Math.max(20, Math.min(W - 20, b.x));
     b.y = Math.max(25, Math.min(H - 18, b.y));
-    const candidates = collisionCells.get(Math.floor(b.x / 128) + Math.floor(b.y / 128) * cellColumns);
+    if (storyLayout?.planes) StoryScenery.contain(storyLayout.planes, b, r);
+    const candidates = activeCells.get(Math.floor(b.x / 128) + Math.floor(b.y / 128) * cellColumns);
     if (!candidates) return;
     for (const v of candidates) {
       const dx = b.x - v.x,
@@ -270,6 +279,7 @@ window.World = (() => {
     }
   }
   function drawProp(ctx, p, player, t) {
+    if (p.storyProp) return StoryScenery.drawProp(ctx, p, player);
     const [w, h] = sizes[p.type];
     const s = p.s,
       fade = p.y - player.y > 0 && p.y - player.y < h * s && Math.abs(player.x - p.x) < w * s * 0.9;
@@ -315,11 +325,11 @@ window.World = (() => {
       const sh = shadow.getContext('2d');
       sh.drawImage(stamp, 0, 0);
       sh.globalCompositeOperation = 'source-in';
-      sh.fillStyle = '#425c55';
+      sh.fillStyle = '#121827';
       sh.fillRect(0, 0, 280, 245);
       propCache.set(key, shadow);
     }
-    c.globalAlpha = 0.24;
+    c.globalAlpha = 0.42;
     c.drawImage(propCache.get(key), -140, -211);
     c.restore();
   }
@@ -332,7 +342,7 @@ window.World = (() => {
       .catch(() => {});
   }
   function ground(ctx, x, y, w, h) {
-    ctx.drawImage(groundImage, x, y, w, h, 0, 0, w, h);
+    ctx.drawImage(storyLayout?.bounds ? storyFloor : groundImage, x, y, w, h, 0, 0, w, h);
   }
   const shadowStamp = document.createElement('canvas');
   shadowStamp.width = 96;
@@ -371,5 +381,9 @@ window.World = (() => {
     }
     if (Math.sin(t * 3.1) > 0.86) star(ctx, x + 6 * scale, y - 16 * scale, 3.5 * scale, '#fff4ba', null);
   }
-  return { W, H, map, ox, oy, props, sizes, confine, drawProp, ground, shadow, token, rng };
+  return {
+    W, H, map, ox, oy, sizes, confine, drawProp, ground, shadow, token, rng, setStoryArea,
+    get props() { return activeProps; },
+    get storyArea() { return storyLayout?.area ?? null; },
+  };
 })();

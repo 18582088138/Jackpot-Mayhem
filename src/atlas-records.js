@@ -39,7 +39,7 @@ window.Archive = (() => {
     if (w.style === 'chain') stats.push(['目标上限', w.targets], ['传递距离', w.jump], ['起始射程', w.range]);
     if (w.style === 'orbit')
       stats.push(['环绕数量', w.count], ['环绕半径', w.radius], ['转速', Math.abs(w.rate), ' rad/s']);
-    if (w.style === 'return') stats.push(['折返距离', w.reach], ['去程速度', w.speed]);
+    if (w.style === 'return') stats.push(['折返距离', w.reach], ['去程速度', w.speed], ['掠过判定半径', w.hitRadius ?? 8]);
     if (w.style === 'nova' || w.style === 'blast') stats.push(['爆发半径', w.radius]);
     if (w.style === 'projectile' || w.style === 'blast')
       stats.push(['每轮数量', w.count], ['飞行速度', w.speed]);
@@ -53,9 +53,10 @@ window.Archive = (() => {
     const rows = [
       ['登场生命', stats.hp],
       ['移动速度', stats.speed],
-      ['接触伤害', stats.damage],
+      e.relic ? ['招式伤害', stats.skillDamage] : ['接触伤害', stats.damage],
     ];
     if (e.relic) {
+      if (e.pattern === 'charge' || e.pattern === 'bumper') rows.push(['冲撞伤害', stats.damage]);
       rows.push(['招式冷却', stats.skillInterval, ' 秒']);
     } else {
       rows.push(['出没地点', map.name], ['基础掉币率', Math.round(mode.coinChance * 100) + '%']);
@@ -132,7 +133,8 @@ window.Archive = (() => {
     stats: [
       ['每枚经验', 1],
       ['每枚余额', 1],
-      ['摇奖费用', mode.spinCost + ' 枚'],
+      ['巡游摇奖费用', '第几次摇奖就投入几枚'],
+      ['测试局摇奖费用', mode.spinCost + ' 枚'],
     ],
   });
   const bossIds = [...new Set(mode.bosses.flatMap((slot) => slot.pool || [slot.type]))];
@@ -158,7 +160,7 @@ window.Archive = (() => {
       english: 'SOUVENIR PIN',
       kind: 'Boss 纪念品',
       art: 'relic',
-      description: BossLoot.describe(e) + '。拾取时另恢复 20 点生命，恢复量受生命上限限制。',
+      description: BossLoot.describe(e) + '。拾取时另治疗 20 点，溢出部分叠入临时血条。',
       stats: [
         ['来源', e.name],
         ['生效范围', '当前游园'],
@@ -168,7 +170,7 @@ window.Archive = (() => {
     });
   }
   [
-    ['heart', '红心补给', 'HEART REFILL', '生命上限提高 20，并立即恢复 50 点生命。'],
+    ['heart', '红心补给', 'HEART REFILL', '正式巡游中治疗 30 点。三分钟测试局中生命上限提高 20，并立即治疗 50 点。溢出的治疗覆盖成彩色临时血条，可以叠层，受伤先扣临时生命。'],
     ['seven', '幸运火力', 'LUCKY SEVEN', '本局的基础攻击倍率增加 20 个百分点。'],
     ['coinBoost', '招财发条', 'COIN MAGNET', '移动速度增加 12，硬币吸附半径增加 15。'],
   ].forEach(([id, name, en, description], i) =>
@@ -184,6 +186,52 @@ window.Archive = (() => {
       ],
     }),
   );
+  const fieldNotes = {
+    lensCap: '镜头盖成列滚来，短时间内只认准一个方向。等它对准你再换道。',
+    filmWorm: '尺蠖一伸一缩地追人，近身时会把胶片绷成直线。',
+    flashBulb: '快门先在脚下框出一小格，再闪光。快门响起前走出那一格。',
+    kernelKid: '豆丁贴近时原地弹跳。留意它落脚的地方，爆开的玉米会扫过周围。',
+    paperPorter: '搬运工把纸桶扛在肩上，成排并进，队伍两端落在传送带的不同车道。',
+    sugarSpool: '卷工把一截黏糖丝拉过路面，踩中后步子会变慢。',
+    threadRunner: '线轴跑着跑着就会侧滑，跟近后才甩出一截牵线。',
+    stageGlove: '手套印先落在两侧，再向站位拍拢。从前后离开合掌线。',
+    dominoDouble: '三张牌九替身依次从升降板上翻起，后翻的地板能多走一拍。',
+    ringSailor: '泳圈水手沿弯岸摆动着滚来，身子倾向哪边，下一步就会向那边拐。',
+    paddleFish: '一线白色船迹先划过去，桨叶鱼才沿这条线跃上岸。',
+    ticketCrab: '螃蟹先奔向你的侧面，到了身侧便突然横穿栈桥。',
+    chipRunner: '成队的筹码朝同一侧拐弯。从队尾绕出，径向过道最宽。',
+    diePage: '方骰先找与你同一条横道，再从侧面逼近。换行会让它重新对齐。',
+    rakeSteward: '刮板侍者先放低长柄，再横扫前方。从长柄两端绕开。',
+  };
+  let mobNumber = mobIds.length, bossNumber = bossIds.length;
+  for (const v of Object.values(StoryPark.venues)) {
+    for (const m of v.mobs) add('mob', m.skin, ++mobNumber, {
+      name: m.name, english: v.name, skin: m.skin, kind: '巡游场馆小怪', storyOnly: true,
+      description: fieldNotes[m.skin], stats: [['出没场馆', v.name], ['入馆地标', v.entrance]],
+      related: 'boss-' + v.boss, relation: '本馆馆主',
+    });
+    add('boss', v.pursuerSkin, ++bossNumber, {
+      name: v.pursuerName, english: v.name, skin: v.pursuerSkin, kind: '馆主第二形态', storyOnly: true,
+      description: '从' + v.name + '拾起幸运 7 时，护送发条会在馆内启动。换馆时它守在新馆门外，打空生命可令它停转三秒。',
+      stats: [['第一形态', Catalog.enemies[v.boss].name], ['活动范围', '本馆与开放广场']],
+      related: 'boss-' + v.boss, relation: '第一形态',
+    });
+  }
+  add('boss', 'encore', ++bossNumber, {
+    name: '头奖报幕机 · 安可先生', english: 'MISTER ENCORE', skin: 'encore', kind: '巡游最终 Boss', storyOnly: true,
+    description: '报幕员会送出开了缺口的长票，重演本局送出幸运 7 的馆主招式。最后一次拨针时，喇叭后的齿轮会露出来。',
+    stats: [['登场地点', '中央报幕亭'], ['开场条件', '三枚幸运 7，主动拉杆']], related: 'item-luckyToken', relation: '启动字片',
+  });
+  add('item', 'luckyToken', bossIds.length + 5, {
+    name: '幸运 7 字片', english: 'ENAMEL SEVEN', kind: '巡游任务道具', art: 'storySeven',
+    description: '领队机台自带上横线。前两枚红珐琅字片依次开启中、下横线，第三枚接通两条对角线。拾起字片也会唤醒对应馆主的护送发条。',
+    stats: [['每局可得', '3 枚'], ['来源', '五馆馆主出奖匣']], related: 'boss-encore', relation: '头奖谢幕',
+  });
+  add('item', 'lockerChest', bossIds.length + 6, {
+    name: '行李房宝箱', english: 'CLOAKROOM CHEST', kind: '巡游馆主掉落', art: 'chest',
+    description: '出奖匣吐出提货签，升降机便送来一只木箱。开箱可领取该馆的专属纪念品和五枚普通硬币。',
+    stats: [['每局可得', '2 只'], ['护送发条', '不启动']],
+  });
   const props = {
     wheel: ['嘉年华摩天轮', 'FERRIS WHEEL', '沿轮缘排列的小吊舱跟随轮轴转动。', true],
     tent: ['红顶马戏篷', 'BIG TOP', '红白篷布和门楣上的灯泡标出马戏团的入口。', true],
