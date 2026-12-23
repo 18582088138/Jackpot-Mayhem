@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { verifyOddsEditor } from './verify-odds-editor.mjs';
 
 export async function verifyWeapons(page) {
   const tested = await page.evaluate(() => {
@@ -199,7 +200,8 @@ export async function verifyProgression(page) {
 }
 
 export async function verifyAtlas(browser, port) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   try {
@@ -255,12 +257,13 @@ export async function verifyAtlas(browser, port) {
       await page.goto(url + '#item-coin');
       assert.equal(await page.locator('#record-title').innerText(), '游园硬币');
       await page.locator('#close-record').click();
+      await verifyOddsEditor(page, url);
       assert.deepEqual(errors, []);
     }
     console.log(
       'Passed HTTP and offline atlas browsing, search, filters, details, related drops and mobile layout.',
     );
   } finally {
-    await page.close();
+    await context.close();
   }
 }

@@ -15,6 +15,7 @@
         <span>JACKPOT<small>MAYHEM</small></span>
       </a>
       <span class="mast-divider"></span><span class="mast-title">头奖狂潮</span>
+      <a class="odds-link" id="odds-link" href="#odds">摇奖赔率</a>
       <a class="game-link" href="index.html" id="enter-game"><span aria-hidden="true">▸</span> 进入游戏</a>
     </header>
     <main class="wrap">
@@ -53,7 +54,7 @@
               </label>
               <canvas id="story-reels" width="510" height="300" role="img" aria-label="上排已开启的三轴角子机"></canvas>
               <p id="story-pay-result" aria-live="polite">开局上排就能判奖。</p>
-              <p>同一条线上，三个相同武器图标派发对应武器，三个相同增益图标提升对应属性，三颗红心治疗 30 点。溢出治疗存入临时血条。多条线中奖就逐线叠加，整盘全空才获得「本次费用 × 已开线数」点经验。</p>
+              <p>同一条线上，三个相同武器图标派发对应武器，三个相同增益图标提升对应属性，三颗红心治疗 30 点。溢出治疗存入临时血条。多条线中奖就逐线叠加，整盘全空才获得「本次费用 × 已开线数」点经验。<a href="#odds">查看和调整摇奖赔率 ↗</a></p>
             </details>
             <details>
               <summary>夜班名册 · 五种怪客</summary>
@@ -123,6 +124,62 @@
           <button id="clear">清除筛选</button>
         </div>
       </section>
+      <section class="odds-page" id="odds" aria-labelledby="odds-title" hidden>
+        <div class="odds-heading">
+          <div>
+            <h1 id="odds-title" tabindex="-1">摇奖赔率</h1>
+            <p>每条已开启的线使用同一组概率。多线中奖逐线发奖，整盘全空补偿「金币花费 × 已开线数」点经验。</p>
+          </div>
+          <div class="odds-modes" role="group" aria-label="选择奖池">
+            <button type="button" data-odds-mode="story" aria-pressed="true">正式局</button>
+            <button type="button" data-odds-mode="test" aria-pressed="false">三分钟测试局</button>
+          </div>
+        </div>
+        <div class="odds-layout">
+          <div class="odds-panel">
+            <h2>单线奖池</h2>
+            <div id="odds-bar" class="odds-bar" aria-hidden="true"></div>
+            <table class="odds-table">
+              <thead><tr><th scope="col">结果</th><th scope="col">生效概率</th><th scope="col">草稿概率</th></tr></thead>
+              <tbody id="odds-rates"></tbody>
+            </table>
+            <p id="odds-total" class="odds-total" role="status"></p>
+            <div id="odds-pools"></div>
+            <div class="odds-actions">
+              <button id="odds-apply" class="odds-primary" type="button">应用到游戏</button>
+              <button id="odds-reset" class="odds-secondary" type="button">恢复默认值</button>
+            </div>
+            <p id="odds-status" class="odds-status" role="status"></p>
+          </div>
+          <section class="odds-panel odds-simulation" aria-labelledby="odds-sim-title">
+            <h2 id="odds-sim-title">模拟摇奖</h2>
+            <p id="odds-sim-note">以草稿参数模拟完整盘面，观察各条线的实际命中率。</p>
+            <div class="odds-sim-controls">
+              <label for="odds-sevens">有效线
+                <select id="odds-sevens">
+                  <option value="0">1 条 · 上排</option><option value="1">2 条 · 加开下排</option>
+                  <option value="2">3 条 · 加开中排</option><option value="3">5 条 · 加开双对角线</option>
+                </select>
+              </label>
+              <button type="button" id="odds-simulate" class="odds-primary">模拟 10,000 次</button>
+            </div>
+            <p id="odds-sim-status" class="odds-status" role="status"></p>
+            <div id="odds-sim-results" hidden>
+              <dl class="odds-summary">
+                <div><dt>整盘全空率</dt><dd id="odds-blank-rate"></dd></div>
+                <div><dt>平均中奖线数</dt><dd id="odds-mean-lines"></dd></div>
+              </dl>
+              <table class="odds-table odds-observed">
+                <caption>逐线实测概率</caption>
+                <thead><tr><th scope="col">中奖线</th><th scope="col">武器</th><th scope="col">增益</th><th scope="col">红心</th><th scope="col">未中</th></tr></thead>
+                <tbody id="odds-measured"></tbody>
+              </table>
+              <h3 class="odds-hit-title">每摇中奖线数分布</h3>
+              <dl id="odds-hit-distribution" class="odds-hits"></dl>
+            </div>
+          </section>
+        </div>
+      </section>
       <footer><span>✦ &nbsp; JACKPOT MAYHEM</span><a href="#top" id="to-top">回到顶部 ↑</a></footer>
     </main>
     <dialog id="record" aria-labelledby="record-title">
@@ -152,6 +209,7 @@
     <script src="src/story-jackpot.js"></script>
     <script src="src/story-ui.js"></script>
     <script src="src/atlas-story.js"></script>
+    <script src="src/atlas-odds.js"></script>
     <script src="src/atlas.js"></script>
   </body>
 </html>
