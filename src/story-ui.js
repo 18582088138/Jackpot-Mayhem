@@ -58,6 +58,40 @@ window.StoryUI = (() => {
     if (!result || elapsed < stopTimes[2]) return 0;
     return Math.min(result.winningLines.length, 1 + Math.floor((elapsed - stopTimes[2] + 0.00001) / beat));
   }
+  function spinCues(result) {
+    const pitches = [.80, 1, 1.24];
+    let stopped = 0, previousTeeth = 0, lit = 0;
+    return (elapsed, teeth) => {
+      const settled = stopTimes.filter(end => elapsed >= end).length;
+      for (let i = stopped; i < settled; i++) Sound.play('reelStop', (i - 1) * .36, pitches[i]);
+      if (settled === stopped && settled < 3 && teeth !== previousTeeth) Sound.play('reelTick', 0, 1 - settled * .10);
+      if (stopped < 3 && settled === 3 && !result.winningLines.length) Sound.play('reelMiss');
+      const visible = litCount(result, elapsed);
+      for (let n = lit + 1; n <= visible; n++) Sound.reelBeat(n, result.winningLines.length);
+      stopped = settled;
+      previousTeeth = teeth;
+      lit = visible;
+    };
+  }
+  function experienceFeedback(origin, track) {
+    const from = origin.getBoundingClientRect(), to = track.getBoundingClientRect();
+    if (reducedMotion.matches || !from.width || !to.width) return;
+    const targetX = to.left + to.width * .5, targetY = to.top + to.height * .5;
+    for (let i = 0; i < 3; i++) {
+      const spark = document.createElement('i');
+      spark.className = 'reel-xp-spark';
+      spark.setAttribute('aria-hidden', 'true');
+      document.body.append(spark);
+      const x = from.left + from.width / 2, y = from.bottom - 5;
+      const flight = spark.animate([
+        { transform: 'translate(' + x + 'px,' + y + 'px) rotate(15deg)', opacity: 0 },
+        { transform: 'translate(' + (x + (targetX - x) * .18) + 'px,' + (y - 18) + 'px) rotate(70deg)', opacity: 1, offset: .25 },
+        { transform: 'translate(' + targetX + 'px,' + targetY + 'px) scale(.6)', opacity: 0 },
+      ], { duration: 410, delay: i * 45, easing: 'ease-in-out' });
+      flight.onfinish = () => spark.remove();
+    }
+    track.animate([{ boxShadow: '0 0 9px 2px #97efdb' }, { boxShadow: 'none' }], { delay: 320, duration: 350 });
+  }
   function confetti(c, age) {
     if (!Number.isFinite(age) || age < 0 || age > .55 || reducedMotion.matches) return;
     const colors = ['#ffde78', '#ff8c71', '#b0ece2', '#f3acd1'];
@@ -238,5 +272,5 @@ window.StoryUI = (() => {
       map.setAttribute('aria-label', where + '路线图，红点为当前位置。' + objective);
     }
   }
-  return { drawBoard, lineSummary, navigation, stopTimes, beat, payNames, ranks, litCount, makeStrips, idleBoard };
+  return { drawBoard, lineSummary, navigation, stopTimes, beat, payNames, ranks, litCount, makeStrips, idleBoard, spinCues, experienceFeedback };
 })();

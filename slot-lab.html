@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#1d3d3a">
+    <title>角子机试机台 · 头奖狂潮</title>
+    <link rel="icon" href="assets/ticket.png" type="image/png">
+    <link rel="stylesheet" href="slot-lab.css">
+  </head>
+  <body>
+    <header class="lab-mast">
+      <div class="mast-inner">
+        <div class="wordmark"><img src="assets/ticket.png" width="50" height="40" alt=""><strong>头奖狂潮</strong></div>
+        <a href="atlas.html#odds">返回图鉴赔率 <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <main>
+      <header class="page-title">
+        <h1>角子机试机台</h1>
+        <button id="lab-sound" type="button" aria-pressed="true">声音开</button>
+      </header>
+      <div class="workbench">
+        <section class="test-bench" aria-label="三轴试机台与摇奖结果">
+          <div class="stage">
+            <div class="loose-change" aria-hidden="true">
+              <img src="assets/mint/token-2.png" width="46" height="46" alt="">
+              <img src="assets/mint/token-5.png" width="42" height="42" alt="">
+            </div>
+            <div class="cabinet" id="lab-cabinet" data-wins="0">
+              <div class="machine">
+                <div class="machine-sign" aria-hidden="true">
+                  <i></i><b id="lab-crown">JACKPOT</b><i></i>
+                </div>
+                <div class="reel-glass">
+                  <canvas id="lab-board" width="510" height="300" role="img" aria-label="三轴角子机"></canvas>
+                </div>
+                <div class="faceplate" aria-hidden="true"><i class="slot"></i><i class="vent"></i></div>
+              </div>
+              <button id="lab-spin" type="button" aria-label="拉动摇杆" aria-keyshortcuts="B">
+                <span class="lever-axle" aria-hidden="true"></span>
+                <span class="lever-arm" aria-hidden="true"><i></i></span>
+                <strong>拉杆 <kbd>B</kbd></strong>
+              </button>
+            </div>
+          </div>
+          <section class="receipt" aria-labelledby="receipt-title">
+            <h2 id="receipt-title">本次摇奖</h2>
+            <p id="lab-summary" role="status">点击拉杆或按 B 开始。</p>
+            <ul id="lab-results" aria-label="逐线奖励"></ul>
+          </section>
+        </section>
+        <section class="setup" aria-labelledby="setup-title">
+          <div class="section-head">
+            <h2 id="setup-title">试机设置</h2>
+            <button id="lab-reset" class="text-button" type="button">重置试机进度</button>
+          </div>
+          <div class="controls">
+            <label>奖池模式<select id="lab-mode"><option value="story">正式局</option><option value="test">三分钟测试局</option></select></label>
+            <label>幸运 7<select id="lab-sevens"><option value="0">0 枚 · 上排</option><option value="1">1 枚 · 加开下排</option><option value="2">2 枚 · 加开中排</option><option value="3">3 枚 · 加开双斜线</option></select></label>
+            <label>金币余额<span class="quantity"><input id="lab-wallet" type="number" min="0" max="999999" step="1" required><span>币</span></span></label>
+            <label>下次摇奖费用<span class="quantity"><input id="lab-cost" type="number" min="1" max="99999" step="1" required><span>币</span></span></label>
+            <p id="lab-wager-status" class="full" role="status" hidden></p>
+            <label class="full">演出档位<select id="lab-tier">
+              <option value="auto">按当前赔率随机摇奖</option><option value="0">指定全空 · 经验补偿</option>
+              <option value="1">指定 1 线中奖</option><option value="2">指定 2 线中奖</option>
+              <option value="3">指定 3 线中奖</option><option value="4">指定 4 线中奖</option><option value="5">指定 5 线头奖</option>
+            </select></label>
+          </div>
+          <section class="ledger" aria-labelledby="character-title">
+            <h3 id="character-title">测试角色</h3>
+            <dl>
+              <div><dt>等级 / 经验</dt><dd><span id="lab-level"></span><progress id="lab-xp" aria-label="角色升级进度"></progress></dd></div>
+              <div><dt>生命</dt><dd id="lab-health"></dd></div>
+              <div><dt>已装备</dt><dd id="lab-loadout"></dd></div>
+              <div><dt>增益</dt><dd id="lab-stats"></dd></div>
+            </dl>
+          </section>
+        </section>
+      </div>
+      <section class="odds" aria-labelledby="odds-title">
+        <div class="section-head">
+          <h2 id="odds-title">奖池调参</h2>
+          <button class="text-button" id="lab-default" type="button">恢复默认赔率</button>
+        </div>
+        <p class="odds-note">每条有效线共用下列概率，四项合计 100% 即可试摇。<strong id="lab-rate-total"></strong></p>
+        <div id="lab-rates">
+          <label>武器<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="weapon" value="50"><span>%</span></span></label>
+          <label>增益<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="buff" value="20"><span>%</span></span></label>
+          <label>红心<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="heal" value="20"><span>%</span></span></label>
+          <label>未中<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="miss" value="10"><span>%</span></span></label>
+        </div>
+        <div class="pools">
+          <details><summary>武器权重</summary><div class="weights" id="lab-weapons"></div></details>
+          <details><summary>增益权重</summary><div class="weights" id="lab-buffs"></div></details>
+        </div>
+        <div class="apply-row">
+          <p id="lab-config-status" role="status"></p>
+          <button id="lab-apply" type="button">应用赔率到正式局</button>
+        </div>
+      </section>
+    </main>
+    <script src="data/catalog.js"></script>
+    <script src="src/evolution.js"></script>
+    <script src="src/progression.js"></script>
+    <script src="src/art.js"></script>
+    <script src="src/weapon-art.js"></script>
+    <script src="src/evolution-art.js"></script>
+    <script src="src/slot-odds.js"></script>
+    <script src="src/story-jackpot.js"></script>
+    <script src="src/sound-bank.js"></script>
+    <script src="data/bgm.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="src/story-ui.js"></script>
+    <script src="src/slot-lab.js"></script>
+  </body>
+</html>

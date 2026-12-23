@@ -121,7 +121,6 @@
     show(bookingOrigin);
   }
   const reelStops = StoryUI.stopTimes;
-  const reelStopPitch = [0.80, 1, 1.24];
   function mountMachine(host, boardId, cost) {
     const machine = get('machine-template').content.firstElementChild.cloneNode(true);
     machine.querySelector('canvas').id = boardId;
@@ -605,23 +604,7 @@
     const track = get('xp-fill').parentElement;
     const pocket = get('field-machine');
     const origin = !pocket.hidden && compactLayout.matches ? pocket : get('story-board');
-    const from = origin.getBoundingClientRect(), to = track.getBoundingClientRect();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !from.width || !to.width) return;
-    const targetX = to.left + to.width * .5, targetY = to.top + to.height * .5;
-    for (let i = 0; i < 3; i++) {
-      const spark = document.createElement('i');
-      spark.className = 'reel-xp-spark';
-      spark.setAttribute('aria-hidden', 'true');
-      document.body.append(spark);
-      const x = from.left + from.width / 2, y = from.bottom - 5;
-      const flight = spark.animate([
-        { transform: 'translate(' + x + 'px,' + y + 'px) rotate(15deg)', opacity: 0 },
-        { transform: 'translate(' + (x + (targetX - x) * .18) + 'px,' + (y - 18) + 'px) rotate(70deg)', opacity: 1, offset: .25 },
-        { transform: 'translate(' + targetX + 'px,' + targetY + 'px) scale(.6)', opacity: 0 },
-      ], { duration: 410, delay: i * 45, easing: 'ease-in-out' });
-      flight.onfinish = () => spark.remove();
-    }
-    track.animate([{ boxShadow: '0 0 9px 2px #97efdb' }, { boxShadow: 'none' }], { delay: 320, duration: 350 });
+    StoryUI.experienceFeedback(origin, track);
   }
   function settleDraw(stayInBag) {
     spinning = false;
@@ -659,7 +642,8 @@
     get('field-machine').hidden = inBag || !compactLayout.matches;
     if (inBag) show('bag');
     else updateReels();
-    let previous, stopped = 0, lastFace = 0, lit = 0;
+    const playCues = StoryUI.spinCues(result);
+    let previous;
     const spinStart = Game.state.time;
     function roll(now) {
       if (!spinning || prize !== result) return;
@@ -670,16 +654,7 @@
         return;
       }
       spinElapsed = elapsed;
-      const settled = reelStops.filter(end => spinElapsed >= end).length;
-      const face = updateReels();
-      for (let i = stopped; i < settled; i++) Sound.play('reelStop', (i - 1) * .36, reelStopPitch[i]);
-      if (settled === stopped && settled < 3 && face !== lastFace) Sound.play('reelTick', 0, 1 - settled * .10);
-      if (stopped < 3 && settled === 3 && !result.winningLines.length) Sound.play('reelMiss');
-      const visible = StoryUI.litCount(result, spinElapsed);
-      for (let n = lit + 1; n <= visible; n++) Sound.reelBeat(n, result.winningLines.length);
-      stopped = settled;
-      lastFace = face;
-      lit = visible;
+      playCues(spinElapsed, updateReels());
       if (spinElapsed < result.duration) spinAnimation = requestAnimationFrame(roll);
       else settleDraw(inBag && dialog.open && dialogType === 'bag');
     }

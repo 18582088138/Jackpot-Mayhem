@@ -10,6 +10,7 @@ import { verifyCombat } from './verify-combat.mjs';
 import { verifyLuckySeven } from './verify-lucky-seven.mjs';
 import { installGameClock } from './verify-clock.mjs';
 import { verifyDirectSpin } from './verify-spin.mjs';
+import { verifySlotLab } from './verify-slot-lab.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.TEST_PORT || 5187);
@@ -32,8 +33,14 @@ try {
     process.env.CHROME_PATH ||
     (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined);
   browser = await chromium.launch({ headless: true, executablePath });
-  if (!process.argv.includes('--story')) await verifyTestCourses(browser);
-  await verifyLuckySeven(browser, port);
+  if (!process.argv.includes('--story')) {
+    await verifySlotLab(browser, 'http://127.0.0.1:' + port + '/slot-lab.html');
+    await verifySlotLab(browser, new URL('../slot-lab.html', import.meta.url).href, true);
+  }
+  if (!process.argv.includes('--slot-lab')) {
+    if (!process.argv.includes('--story')) await verifyTestCourses(browser);
+    await verifyLuckySeven(browser, port);
+  }
 } finally {
   await browser?.close();
   server.kill();
