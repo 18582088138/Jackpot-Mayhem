@@ -62,15 +62,17 @@ window.StoryJackpot = (() => {
     };
   }
   function draw(state, random = Math.random, config, previewCount = null) {
+    return drawBoard(state, (sevens, eligible, odds) => previewCount === null
+      ? SlotOdds.sample(odds, sevens, random, eligible) : SlotOdds.preview(odds, sevens, previewCount, random, eligible),
+      config ?? SlotOdds.load(mode(state)));
+  }
+  function drawBoard(state, makeBoard, config = SlotOdds.defaults()) {
     const price = cost(state);
     const inBag = state.phase === 'paused' && state.pauseKind === 'bag';
     if ((state.phase !== 'playing' && !inBag) || state.coins < price) return null;
-    config ??= SlotOdds.load(mode(state));
     const { newWeapons, upgrades } = pool(state, config);
     const sevens = state.story?.sevens ?? 0;
-    const eligible = [...newWeapons, ...upgrades];
-    const result = previewCount === null ? SlotOdds.sample(config, sevens, random, eligible)
-      : SlotOdds.preview(config, sevens, previewCount, random, eligible);
+    const result = makeBoard(sevens, [...newWeapons, ...upgrades], config);
     const rewards = result.winningLines.map(lineId => {
       const symbol = result.board[SlotOdds.lines[lineId][0]];
       const kind = SlotOdds.kind(symbol);
@@ -97,5 +99,5 @@ window.StoryJackpot = (() => {
     const duration = 1.04 + Math.max(0, rewards.length - 1) * 0.15 + (rewards.length === 5 ? 0.24 : 0);
     return { ...summary, ...result, rewards, xp, levelsGained, cost: price, duration };
   }
-  return { lines: SlotOdds.lines, visibleRows, enabledLines: SlotOdds.enabledLines, judge: SlotOdds.judge, cost, pool, draw };
+  return { lines: SlotOdds.lines, visibleRows, enabledLines: SlotOdds.enabledLines, judge: SlotOdds.judge, cost, pool, draw, drawBoard };
 })();
