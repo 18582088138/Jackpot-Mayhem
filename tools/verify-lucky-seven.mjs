@@ -351,7 +351,13 @@ async function verifyOffline(browser) {
       ['-m', 'zipfile', '-e', archive, directory], { windowsHide: true });
     await verifyTouch(context, pathToFileURL(join(directory, 'index.html')).href);
     const atlas = await context.newPage();
-    await verifyOddsEditor(atlas, pathToFileURL(join(directory, 'atlas.html')).href);
+    const atlasUrl = pathToFileURL(join(directory, 'atlas.html')).href;
+    await atlas.goto(pathToFileURL(join(directory, 'bosses.html')).href);
+    await atlas.waitForURL(atlasUrl + '#bosses');
+    await atlas.locator('#forms').getByText('追逐形态').tap();
+    await atlas.waitForURL(atlasUrl + '#bosses/chase-film');
+    assert.equal(await atlas.locator('#boss-name').innerText(), '追光放映车');
+    await verifyOddsEditor(atlas, atlasUrl);
     console.log('Lucky 7: extracted release ZIP, offline phone admission, machine, atlas simulation and live odds changes.');
   } finally {
     await context.close();

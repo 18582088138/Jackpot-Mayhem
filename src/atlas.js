@@ -8,10 +8,9 @@
     newOnly = get('new-only'),
     dialog = get('record');
   const params = new URLSearchParams(location.search);
-  const bossBook = params.get('from') === 'game' ? 'bosses.html?from=game' : 'bosses.html';
-  if (params.get('from') === 'game') for (const link of document.querySelectorAll('[data-boss-link]')) {
-    link.href = bossBook + link.hash;
-  }
+  const catalogueSections = document.querySelectorAll('main > .cover, main > .night-guide, #collection');
+  const pageLinks = document.querySelectorAll('.atlas-nav a');
+  let activeView, catalogueScroll = 0;
   let group = Object.hasOwn(groups, params.get('group')) ? params.get('group') : 'all';
   let visible = [],
     record = null,
@@ -95,7 +94,7 @@
   function makeCard(e) {
     const dossier = e.group === 'boss' && BossGuide.forActor(e.id);
     const card = element(dossier ? 'a' : 'button', 'entry');
-    if (dossier) card.href = bossBook + '#' + dossier.key;
+    if (dossier) card.href = AtlasBossBook.href(dossier.key);
     card.dataset.key = e.key;
     card.setAttribute('aria-label', e.name + '，' + groups[e.group] + '，查看详情');
     const info = element('span', 'entry-text'),
@@ -304,8 +303,8 @@
     copy.append(stats);
     if (e.group === 'boss') {
       const dossier = BossGuide.forActor(e.id);
-      const link = element('a', 'dossier-link', '查看 Boss 图鉴 ↗');
-      link.href = bossBook + '#' + dossier.key;
+      const link = element('a', 'dossier-link', '查看 Boss 图鉴 →');
+      link.href = AtlasBossBook.href(dossier.key);
       copy.append(link);
     }
     if (e.related && byKey.has(e.related)) {
@@ -323,23 +322,53 @@
     dialog.scrollTop = 0;
     paint(plate.querySelector('canvas'));
   }
-  function open(key) {
+  function open(key, source = document.activeElement) {
     if (!byKey.has(key)) return;
     const url = new URL(location.href);
     url.hash = key;
     if (!dialog.open) {
-      opener = document.activeElement;
-      history.pushState({ atlasDetail: true }, '', url);
+      opener = source;
+      history.pushState({ atlasDetail: true, atlasFrom: location.hash }, '', url);
     } else history.replaceState(history.state, '', url);
     showRecord(byKey.get(key));
   }
-  function syncRecord() {
-    const e = byKey.get(location.hash.slice(1));
-    if (e) return showRecord(e);
-    if (dialog.open) dialog.close();
-    record = null;
-    opener?.focus({ preventScroll: true });
-    opener = null;
+  function navigate() {
+    const entry = byKey.get(location.hash.slice(1));
+    const route = entry ? history.state?.atlasFrom || '' : location.hash;
+    const boss = route === '#bosses' || route.startsWith('#bosses/');
+    const view = boss ? 'bosses' : route === '#odds' ? 'odds' : 'collection';
+    if (!entry && dialog.open) {
+      dialog.close();
+      record = null;
+      opener?.focus({ preventScroll: true });
+      opener = null;
+    }
+    const previousView = activeView;
+    if (view !== previousView) {
+      if (previousView === 'collection') catalogueScroll = window.scrollY;
+      activeView = view;
+      for (const part of catalogueSections) part.hidden = view !== 'collection';
+      get('bosses').hidden = !boss;
+      get('odds').hidden = view !== 'odds';
+      for (const link of pageLinks) {
+        if (link.hash === '#' + view) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      AtlasOdds.setActive(view === 'odds');
+    }
+    const title = boss ? AtlasBossBook.show(route.slice('#bosses/'.length)) + ' · Boss 图鉴' :
+      view === 'odds' ? '摇奖赔率' : '';
+    document.title = (title ? title + ' · ' : '') + '游园图鉴 · Jackpot Mayhem';
+    if (entry) return showRecord(entry);
+    if (view !== previousView) {
+      if (view === 'collection') {
+        if (route === '#collection') get('collection').scrollIntoView();
+        else if (previousView) window.scrollTo(0, route === '#top' ? 0 : catalogueScroll);
+      } else {
+        window.scrollTo(0, 0);
+        if (previousView) get(view + '-title').focus({ preventScroll: true });
+      }
+    }
   }
   function closeRecord() {
     if (history.state?.atlasDetail) {
@@ -349,7 +378,7 @@
     const url = new URL(location.href);
     url.hash = '';
     history.replaceState(null, '', url);
-    syncRecord();
+    navigate();
   }
   function step(by) {
     const pool = neighbours(),
@@ -360,6 +389,14 @@
     const card = evt.target.closest('.entry');
     if (card && card.tagName !== 'A') open(card.dataset.key);
   };
+  get('connections').addEventListener('click', evt => {
+    const link = evt.target.closest('a');
+    if (!link || evt.button !== 0 || evt.ctrlKey || evt.metaKey || evt.shiftKey || evt.altKey) return;
+    const key = link.hash.slice(1);
+    if (!byKey.has(key)) return;
+    evt.preventDefault();
+    open(key, link);
+  });
   get('previous').onclick = () => step(-1);
   get('next').onclick = () => step(1);
   get('close-record').onclick = closeRecord;
@@ -380,7 +417,7 @@
       step(evt.key === 'ArrowRight' ? 1 : -1);
     }
   });
-  window.addEventListener('hashchange', syncRecord);
+  window.addEventListener('hashchange', navigate);
   get('to-top').onclick = (evt) => {
     evt.preventDefault();
     window.scrollTo(0, 0);
@@ -403,7 +440,7 @@
   Art.badge(get('brand-mark').getContext('2d'));
   ArchiveArt.cover(get('cover-art'));
   render();
-  syncRecord();
+  navigate();
   // Repaint at the new physical size after rotating a phone or resizing a window.
   let lastWidth = window.innerWidth,
     resizeTimer;

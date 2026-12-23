@@ -1,61 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5efdf">
-    <title>Boss 图鉴 · 头奖狂潮</title>
-    <link rel="icon" href="assets/ticket.png" type="image/png">
-    <link rel="stylesheet" href="atlas.css">
-    <link rel="stylesheet" href="bosses.css">
+    <meta charset="utf-8" />
+    <title>Boss 图鉴 · 游园图鉴</title>
+    <script>
+      const atlas = new URL('atlas.html', location.href);
+      atlas.search = location.search;
+      atlas.hash = location.hash ? 'bosses/' + location.hash.slice(1) : 'bosses';
+      location.replace(atlas.href);
+    </script>
   </head>
-  <body class="boss-book">
-    <header class="mast wrap">
-      <a class="brand" href="atlas.html" aria-label="游园图鉴首页">
-        <canvas id="brand-mark" width="150" height="120" aria-hidden="true"></canvas>
-        <span>JACKPOT<small>MAYHEM</small></span>
-      </a>
-      <span class="mast-divider"></span><span class="mast-title">头奖狂潮</span>
-      <a class="book-back" href="atlas.html?group=boss">← 返回游园图鉴</a>
-    </header>
-    <main class="wrap">
-      <h1>Boss 图鉴</h1>
-      <nav class="book-sections" id="sections" aria-label="演出场次"></nav>
-      <div class="book-spread">
-        <aside aria-label="本场名册">
-          <label class="picker" for="boss-picker">选择 Boss<select id="boss-picker"></select></label>
-          <nav id="cast" aria-label="选择 Boss"></nav>
-        </aside>
-        <article id="dossier" aria-labelledby="boss-name">
-          <div class="bill">
-            <div class="portrait-frame">
-              <canvas id="boss-portrait" width="600" height="500" role="img"></canvas>
-            </div>
-            <div class="bill-text">
-              <div class="venue-label" id="place"></div>
-              <h2 id="boss-name"></h2>
-              <p id="intro"></p>
-              <nav id="forms" aria-label="馆主形态" hidden></nav>
-            </div>
-          </div>
-          <div class="field-notes">
-            <section><h3>如何挑战</h3><p id="encounter"></p></section>
-            <section><h3>招式与应对</h3><dl id="moves"></dl></section>
-            <section><h3>战后结果</h3><p id="reward"></p></section>
-            <nav id="connections" aria-label="关联条目"></nav>
-          </div>
-        </article>
-      </div>
-    </main>
-    <script src="data/catalog.js"></script>
-    <script src="data/story-park.js"></script>
-    <script src="src/stages.js"></script>
-    <script src="src/art.js"></script>
-    <script src="src/scenery.js"></script>
-    <script src="src/boss-art.js"></script>
-    <script src="src/story-actors.js"></script>
-    <script src="src/boss-loot.js"></script>
-    <script src="src/boss-guide.js"></script>
-    <script src="src/boss-book.js"></script>
-  </body>
+  <body><a href="atlas.html#bosses">前往游园图鉴中的 Boss 图鉴</a></body>
 </html>

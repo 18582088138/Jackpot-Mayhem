@@ -1,8 +1,5 @@
-.boss-book { padding-bottom: 48px; }
-.boss-book .mast { border-bottom: 1px solid var(--line); }
-.book-back { margin-left: auto; font-size: 14px; font-weight: 700; }
-.book-back:hover, #connections a:hover { text-decoration: underline; }
-.boss-book h1 { margin: 32px 0 22px; font: 900 clamp(35px, 5vw, 62px)/1.12 Georgia, 'Microsoft YaHei', serif; letter-spacing: -.045em; }
+#connections a:hover { text-decoration: underline; }
+.boss-book h1 { width: fit-content; margin: 32px 0 22px; font: 900 clamp(35px, 5vw, 62px)/1.12 Georgia, 'Microsoft YaHei', serif; letter-spacing: -.025em; text-shadow: none; }
 .book-sections { display: flex; gap: 5px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
 .book-sections a { background: #e7e0cf; padding: 10px 18px; border-radius: 4px; font-size: 15px; font-weight: 750; }
 .book-sections small { margin-left: 8px; opacity: .8; font: bold 12px Consolas, monospace; }

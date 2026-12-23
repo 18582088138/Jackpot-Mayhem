@@ -7,15 +7,20 @@
     <title>游园图鉴 · Jackpot Mayhem</title>
     <link rel="icon" href="assets/ticket.png" type="image/png" />
     <link rel="stylesheet" href="atlas.css" />
+    <link rel="stylesheet" href="bosses.css" />
   </head>
-  <body>
+  <body id="top">
     <header class="mast wrap">
-      <a class="brand" href="atlas.html" aria-label="游园图鉴首页">
+      <a class="brand" href="#top" aria-label="游园图鉴首页">
         <canvas id="brand-mark" width="150" height="120" aria-hidden="true"></canvas>
         <span>JACKPOT<small>MAYHEM</small></span>
       </a>
       <span class="mast-divider"></span><span class="mast-title">头奖狂潮</span>
-      <a class="odds-link" id="odds-link" href="#odds">摇奖赔率</a>
+      <nav class="atlas-nav" aria-label="游园图鉴">
+        <a href="#collection" aria-current="page">馆藏目录</a>
+        <a href="#bosses">Boss 图鉴</a>
+        <a href="#odds" id="odds-link">摇奖赔率</a>
+      </nav>
       <a class="game-link" href="index.html" id="enter-game"><span aria-hidden="true">▸</span> 进入游戏</a>
     </header>
     <main class="wrap">
@@ -25,7 +30,7 @@
           <h1 id="title">游园图鉴</h1>
           <p>查阅武器招式、怪客行踪与嘉年华的珍藏。</p>
           <div class="cover-links">
-            <a class="new-link" href="bosses.html" data-boss-link>Boss 图鉴 <span aria-hidden="true">↗</span></a>
+            <a class="new-link" href="#bosses">Boss 图鉴 <span aria-hidden="true">→</span></a>
             <button id="show-new" class="new-link">浏览新增武器 <span aria-hidden="true">↘</span></button>
           </div>
         </div>
@@ -67,27 +72,27 @@
             <details>
               <summary>云顶留影馆</summary>
               <p>摩天轮的取相吊舱直达暗房。镜头盖仔、胶片尺蠖、闪光灯童抢着入镜。职工合照里空着一把椅子，椅背上搭着报幕员的领结。</p>
-              <a href="bosses.html#venue-film" data-boss-link>馆主图鉴 · 倒片放映师 ↗</a>
+              <a href="#bosses/venue-film">馆主图鉴 · 倒片放映师 →</a>
             </details>
             <details>
               <summary>焦糖锅炉房</summary>
               <p>推车后的货梯只运空桶。硬壳豆丁在秤台上乱蹦，纸桶搬运工挤作一排，糖丝卷工正拉紧细线。订单夹里还有一张「广播亭，一份，少放盐」。</p>
-              <a href="bosses.html#venue-popcorn" data-boss-link>馆主图鉴 · 爆米花伯爵 ↗</a>
+              <a href="#bosses/venue-popcorn">馆主图鉴 · 爆米花伯爵 →</a>
             </details>
             <details>
               <summary>牵线大戏院</summary>
               <p>掀开绣着手套的侧帘，线轴跑腿、白手套场务和牌九替身就会从剧务口排队涌来。观众都走了，座椅下的拍手器还在替他们鼓掌。</p>
-              <a href="bosses.html#venue-puppet" data-boss-link>馆主图鉴 · 提线剧团长 ↗</a>
+              <a href="#bosses/venue-puppet">馆主图鉴 · 提线剧团长 →</a>
             </details>
             <details>
               <summary>纸船夜港</summary>
               <p>鸭船池西岸的浮桥通往夜班船坞。泳圈水手从船棚滚出来，桨叶鱼跃过纸浪，票纸螃蟹横着上岸。最小的黄船挂着一盏员工接送灯。</p>
-              <a href="bosses.html#venue-duck" data-boss-link>馆主图鉴 · 发条鸭船长 ↗</a>
+              <a href="#bosses/venue-duck">馆主图鉴 · 发条鸭船长 →</a>
             </details>
             <details>
               <summary>偏心轮盘宫</summary>
               <p>黄铜小门后藏着三层环廊。筹码跑腿与方骰跟班在环间穿梭，举长柄的刮板侍者守着落珠碗。盘底压着每一年的头奖合影。</p>
-              <a href="bosses.html#venue-roulette" data-boss-link>馆主图鉴 · 旋风轮盘 ↗</a>
+              <a href="#bosses/venue-roulette">馆主图鉴 · 旋风轮盘 →</a>
             </details>
           </div>
         </div>
@@ -125,6 +130,35 @@
           <h3>没有找到藏品</h3>
           <p>试试其他关键词，或清除当前筛选。</p>
           <button id="clear">清除筛选</button>
+        </div>
+      </section>
+      <section class="boss-book" id="bosses" aria-labelledby="bosses-title" hidden>
+        <h1 id="bosses-title" tabindex="-1">Boss 图鉴</h1>
+        <nav class="book-sections" id="sections" aria-label="演出场次"></nav>
+        <div class="book-spread">
+          <aside aria-label="本场名册">
+            <label class="picker" for="boss-picker">选择 Boss<select id="boss-picker"></select></label>
+            <nav id="cast" aria-label="选择 Boss"></nav>
+          </aside>
+          <article id="dossier" aria-labelledby="boss-name">
+            <div class="bill">
+              <div class="portrait-frame">
+                <canvas id="boss-portrait" width="600" height="500" role="img"></canvas>
+              </div>
+              <div class="bill-text">
+                <div class="venue-label" id="place"></div>
+                <h2 id="boss-name"></h2>
+                <p id="intro"></p>
+                <nav id="forms" aria-label="馆主形态" hidden></nav>
+              </div>
+            </div>
+            <div class="field-notes">
+              <section><h3>如何挑战</h3><p id="encounter"></p></section>
+              <section><h3>招式与应对</h3><dl id="moves"></dl></section>
+              <section><h3>战后结果</h3><p id="reward"></p></section>
+              <nav id="connections" aria-label="关联条目"></nav>
+            </div>
+          </article>
         </div>
       </section>
       <section class="odds-page" id="odds" aria-labelledby="odds-title" hidden>
@@ -216,6 +250,7 @@
     <script src="src/atlas-records.js"></script>
     <script src="src/stages.js"></script>
     <script src="src/boss-guide.js"></script>
+    <script src="src/boss-book.js"></script>
     <script src="src/atlas-art.js"></script>
     <script src="src/story-jackpot.js"></script>
     <script src="src/story-ui.js"></script>

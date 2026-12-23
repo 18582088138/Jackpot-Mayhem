@@ -1,5 +1,5 @@
 'use strict';
-(() => {
+window.AtlasOdds = (() => {
   const get = id => document.getElementById(id);
   const kinds = { weapon: '武器', buff: '增益', heal: '红心', miss: '未中' };
   const lineNames = ['上排', '中排', '下排', '斜线 ↘', '斜线 ↗'];
@@ -241,25 +241,13 @@
     job.frame = requestAnimationFrame(batch);
   }
 
-  function navigate() {
-    const show = location.hash === '#odds';
+  function setActive(show) {
     if (show === active) return;
     active = show;
-    get('odds').hidden = !show;
-    for (const section of document.querySelectorAll('main > .cover, main > .night-guide, #collection')) section.hidden = show;
-    const link = get('odds-link');
-    link.href = show ? '#collection' : '#odds';
-    link.textContent = show ? '馆藏目录' : '摇奖赔率';
-    document.title = (show ? '摇奖赔率 · ' : '') + '游园图鉴 · Jackpot Mayhem';
     if (show) {
       if (!fields.length) buildFields();
       selectMode(mode);
-      window.scrollTo(0, 0);
-      get('odds-title').focus({ preventScroll: true });
-    } else {
-      clearSimulation();
-      if (location.hash === '#collection') get('collection').scrollIntoView();
-    }
+    } else clearSimulation();
   }
   get('odds').addEventListener('input', event => {
     const { section, key } = event.target.dataset;
@@ -289,8 +277,7 @@
   };
   get('odds-sevens').onchange = () => { clearSimulation(); update(); };
   get('odds-simulate').onclick = simulate;
-  window.addEventListener('hashchange', navigate);
   window.addEventListener('focus', refreshSaved);
   window.addEventListener('storage', refreshSaved);
-  navigate();
+  return { setActive };
 })();

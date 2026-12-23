@@ -99,13 +99,28 @@ select:focus-visible {
   font-weight: 650;
   letter-spacing: 0.08em;
 }
-.odds-link {
+.atlas-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
+}
+.atlas-nav a {
+  padding: 7px 12px;
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 750;
   color: #365854;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+}
+.atlas-nav a:hover {
+  background: #e8e1d1;
+}
+.atlas-nav a[aria-current] {
+  color: #fff0ce;
+  background: #294a45;
+}
+#bosses, #odds {
+  scroll-margin-top: 8rem;
 }
 .game-link {
   font-size: 13px;
@@ -795,8 +810,26 @@ body:has(dialog[open]) {
 }
 @media (max-width: 650px) {
   .mast {
-    height: 56px;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: auto;
+    gap: 4px 10px;
+    padding-block: 8px;
+  }
+  .atlas-nav {
+    grid-area: 2 / 1 / 3 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0;
+    border-block: 1px solid var(--line);
+    padding-block: 3px;
+    text-align: center;
+  }
+  .atlas-nav a {
+    font-size: 13px;
+  }
+  .game-link {
+    grid-area: 1 / 2;
   }
   .mast-divider,
   .mast-title {
@@ -1197,6 +1230,5 @@ body:has(dialog[open]) {
 @media (max-width: 480px) {
   .odds-table { font-size: 12px; }
   .odds-table input { width: 58px; }
-  .odds-link { font-size: 12px; }
   .game-link { padding-inline: 8px; }
 }
