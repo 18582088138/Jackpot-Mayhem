@@ -110,8 +110,8 @@ window.StoryUI = (() => {
     }
     c.restore();
   }
-  function drawBoard(canvas, sevens, result, elapsed = Infinity, strips) {
-    const board = result?.board ?? idleBoard;
+  function drawBoard(canvas, sevens, result, elapsed = Infinity, strips, restingBoard = idleBoard) {
+    const board = result?.board ?? restingBoard;
     const active = result?.activeLines ?? SlotOdds.enabledLines(sevens);
     const rows = [0,1,2].filter(id => active.includes(id));
     const lit = litCount(result, elapsed);

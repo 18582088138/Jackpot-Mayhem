@@ -20,6 +20,12 @@
         <h1>角子机试机台</h1>
         <button id="lab-sound" type="button" aria-pressed="true">声音开</button>
       </header>
+      <div class="model-bar">
+        <label for="lab-model">试摇模型</label>
+        <select id="lab-model"><option value="full">全武器试摇</option><option value="live">当前实战</option></select>
+        <span id="lab-model-info">三个固定图带，每轴等量收录 34 种武器、5 种增益和红心。</span>
+        <a id="lab-tune" href="#lab-full-odds">调分支概率 ↓</a>
+      </div>
       <div class="workbench">
         <section class="test-bench" aria-label="三轴试机台与摇奖结果">
           <div class="stage">
@@ -61,7 +67,7 @@
             <label>金币余额<span class="quantity"><input id="lab-wallet" type="number" min="0" max="999999" step="1" required><span>币</span></span></label>
             <label>下次摇奖费用<span class="quantity"><input id="lab-cost" type="number" min="1" max="99999" step="1" required><span>币</span></span></label>
             <p id="lab-wager-status" class="full" role="status" hidden></p>
-            <label class="full">演出档位<select id="lab-tier">
+            <label class="full" id="lab-tier-control" hidden>演出档位<select id="lab-tier">
               <option value="auto">按当前赔率随机摇奖</option><option value="0">指定全空 · 经验补偿</option>
               <option value="1">指定 1 线中奖</option><option value="2">指定 2 线中奖</option>
               <option value="3">指定 3 线中奖</option><option value="4">指定 4 线中奖</option><option value="5">指定 5 线头奖</option>
@@ -78,13 +84,35 @@
           </section>
         </section>
       </div>
-      <section class="odds" aria-labelledby="odds-title">
+      <section class="odds" id="lab-full-odds" aria-labelledby="branch-title">
+        <div class="section-head">
+          <h2 id="branch-title">分支概率</h2>
+          <button class="text-button" id="lab-branch-default" type="button">恢复 70 / 10 / 10 / 10</button>
+        </div>
+        <p class="odds-note">每摇先选一个分支。自然停盘时，三轴独立转动，每条线三连概率为 <b>1/1600</b>。定向分支在一条有效线上对齐对应图标，其余线也按盘面发奖。</p>
+        <div id="lab-branches" class="rate-inputs">
+          <label>自然停盘<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="natural" value="70"><span>%</span></span></label>
+          <label>定向武器<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="weapon" value="10"><span>%</span></span></label>
+          <label>定向增益<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="buff" value="10"><span>%</span></span></label>
+          <label>定向红心<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="heal" value="10"><span>%</span></span></label>
+        </div>
+        <div class="branch-actions">
+          <p id="lab-branch-total" role="status"></p>
+          <button class="text-button" id="lab-natural-only" type="button">只试自然停盘</button>
+        </div>
+        <p class="branch-counts" id="lab-counts"></p>
+        <div id="lab-full-report">
+          <button type="button" id="lab-full-simulate">模拟 10,000 摇</button>
+          <p id="lab-full-sim-result" role="status"></p>
+        </div>
+      </section>
+      <section class="odds" id="lab-live-odds" aria-labelledby="odds-title" hidden>
         <div class="section-head">
           <h2 id="odds-title">奖池调参</h2>
           <button class="text-button" id="lab-default" type="button">恢复默认赔率</button>
         </div>
         <p class="odds-note">每条有效线共用下列概率，四项合计 100% 即可试摇。<strong id="lab-rate-total"></strong></p>
-        <div id="lab-rates">
+        <div id="lab-rates" class="rate-inputs">
           <label>武器<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="weapon" value="50"><span>%</span></span></label>
           <label>增益<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="buff" value="20"><span>%</span></span></label>
           <label>红心<span class="quantity"><input type="number" required min="0" max="100" step="any" data-rate="heal" value="20"><span>%</span></span></label>
@@ -107,6 +135,8 @@
     <script src="src/weapon-art.js"></script>
     <script src="src/evolution-art.js"></script>
     <script src="src/slot-odds.js"></script>
+    <script src="src/full-pool-reels.js"></script>
+    <script src="src/slot-trial-simulation.js"></script>
     <script src="src/story-jackpot.js"></script>
     <script src="src/sound-bank.js"></script>
     <script src="data/bgm.js"></script>
