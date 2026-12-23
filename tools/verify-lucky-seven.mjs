@@ -356,7 +356,7 @@ async function verifyOffline(browser) {
     await atlas.waitForURL(atlasUrl + '#bosses');
     await atlas.locator('#forms').getByText('追逐形态').tap();
     await atlas.waitForURL(atlasUrl + '#bosses/chase-film');
-    assert.equal(await atlas.locator('#boss-name').innerText(), '追光放映车');
+    await atlas.getByRole('heading', { name: '追光放映车', exact: true, level: 2 }).waitFor();
     await verifyOddsEditor(atlas, atlasUrl);
     console.log('Lucky 7: extracted release ZIP, offline phone admission, machine, atlas simulation and live odds changes.');
   } finally {
