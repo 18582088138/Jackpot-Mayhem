@@ -53,6 +53,14 @@ window.makeSoundBank = function (ctx) {
     return sine(p) * decay(t, 0.12) + 0.38 * sine(p * 3.98) * decay(t, 0.034) +
       0.16 * sine(p * 6.12) * decay(t, 0.016);
   });
+  // D4, short paper-horn stab. The bright harmonics open as the reed speaks.
+  sample('reelHorn', 0.29, (t) => {
+    const p = 293.665 * t - .11 * (1 - decay(t, .014));
+    const bloom = 1 - decay(t, .022);
+    const gate = Math.min(1, t / .012) * decay(Math.max(0, t - .082), .047);
+    return gate * (sine(p) + .65 * sine(2 * p) + bloom *
+      (.43 * sine(3 * p) + .24 * sine(4.006 * p) + .15 * sine(5 * p)));
+  });
 
   const paper = bandNoise(1150, 6300), grit = bandNoise(270, 3600), wind = bandNoise(480, 4600);
   sample('cardEdge', 0.15, (t) => {

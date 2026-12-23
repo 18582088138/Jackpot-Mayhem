@@ -1,6 +1,6 @@
 'use strict';
 window.Sound = (() => {
-  let ctx, master, bank, room, effectsBus, musicGain, scene;
+  let ctx, master, bank, room, effectsBus, musicGain, scoreDuck, reelBus, scene;
   let trackBuffer, trackSource, trackFade, trackOffset = 0, trackStart = 0, decoding = false;
   let enabled = true, variation = 0;
   try {
@@ -36,7 +36,8 @@ window.Sound = (() => {
       output.gain.value = 0.74;
       master.connect(compressor).connect(output).connect(ctx.destination);
       musicGain = ctx.createGain();
-      musicGain.connect(master);
+      scoreDuck = ctx.createGain();
+      musicGain.connect(scoreDuck).connect(master);
       // The short stereo room is only on the effects return.
       room = ctx.createConvolver();
       const n = Math.ceil(ctx.sampleRate * 0.14);
@@ -113,7 +114,7 @@ window.Sound = (() => {
     },
     coin: (emit, v) => { emit('clink', 0.30, v); emit('clink', 0.15, 1.5 * v, 0.048); },
     level: (emit) => jingle(emit, [-12, -5, 0, 4, 7], 0.064, 0.37),
-    spin: (emit) => { emit('knock', 0.52, 0.84); emit('rush', 0.27, 1.35); },
+    spin: (emit) => { emit('knock', 0.52, 0.84); emit('rush', 0.27, 1.35); emit('windup', .24, 1.45, .018); },
     reelTick: (emit, v) => emit('tick', 0.19, v),
     reelStop: (emit, v) => {
       emit('pawl', 0.52, v);
@@ -146,6 +147,7 @@ window.Sound = (() => {
     reelMiss: (emit) => {
       emit('tick', 0.31, 1.04);
       emit('knock', 0.35, 0.78, 0.092);
+      jingle(emit, [-5, 0], .075, .19);
     },
     reelHeal: (emit) => {
       emit('mallet', 0.34, 0.67);
@@ -200,6 +202,54 @@ window.Sound = (() => {
     reelTick: .031, reelMiss: .26, reelHeal: .26, reelFleet: .26, reelGuard: .26, reelWin: .40,
   };
   const lastSound = new Map();
+  function endReelScore() {
+    if (!reelBus) return;
+    retire(reelBus);
+    reelBus = null;
+    scoreDuck.gain.cancelScheduledValues(ctx.currentTime);
+    scoreDuck.gain.setTargetAtTime(1, ctx.currentTime, .035);
+  }
+  // Each newly lit line plays the next accented eighth note. Higher tiers add
+  // a rhythm section, horns in harmony and a two-hit D-minor-six turnaround.
+  function reelBeat(line, total) {
+    if (!enabled || !ctx || line < 1 || line > 5) return;
+    if (!reelBus) reelBus = makeEffectsBus();
+    const t = ctx.currentTime;
+    const note = (sample, pitch, gain, delay = 0, pan = 0) =>
+      voice(reelBus, sample, t + delay, gain, transpose(pitch), pan);
+    const melody = [7, 10, 12, 15, 12][line - 1];
+    note('reelHorn', melody, .32, 0, -.14);
+    note('mallet', melody - 12, .23, .006, .24);
+    if (line === 1) {
+      note('kick', 1, .30);
+      if (total === 1) note('mallet', 0, .22, .085, .18);
+    }
+    if (line >= 2) {
+      note(line % 2 ? 'kick' : 'snare', 0, .38);
+      note('bass', line === 4 ? 7 : 0, .39);
+      note('hat', 0, .16, .076, .23);
+    }
+    if (line >= 3) {
+      note('reelHorn', melody - 5, .23, .014, .3);
+      note('organ', 3, .22, .077, -.28);
+    }
+    if (line === 4) {
+      note('snare', 2, .19, .075, -.25);
+      note('snare', 4, .23, .112, .25);
+    }
+    if (line === 5) {
+      note('openHat', -2, .32, 0, .26);
+      note('reelHorn', 19, .28, .15, -.12);
+      note('stageBell', 2, .27, .15, .22);
+      for (const pitch of [0, 3, 7, 9]) note('organ', pitch, .16, .30, pitch / 15 - .3);
+      note('kick', -2, .45, .30);
+      note('bass', 0, .52, .30);
+    }
+    const duck = scoreDuck.gain;
+    duck.cancelScheduledValues(t);
+    duck.setTargetAtTime(.79 - .075 * line, t, .014);
+    duck.setTargetAtTime(1, t + (line === 5 ? .48 : .13), .09);
+  }
   const rates = [1, 0.955, 1.045, 0.98, 1.025];
   const accents = { heavy: 0.65, blast: 0.77, nova: 0.77, hurt: 0.56, boss: 0.54, bossBreak: 0.45,
     level: 0.74, reward: 0.70, relic: 0.61, bellStrike: .64, firework: .60, motor: .72,
@@ -207,6 +257,7 @@ window.Sound = (() => {
   function play(kind, position = 0, pitch = 1) {
     if (!enabled || !ctx || !effects[kind]) return;
     const t = ctx.currentTime;
+    if (kind === 'spin') endReelScore();
     if (t - (lastSound.get(kind) ?? -Infinity) < (cooldown[kind] ?? 0)) return;
     lastSound.set(kind, t);
     const emit = (name, level, rate = 1, delay = 0) => voice(effectsBus, name, t + delay, level, rate, position);
@@ -271,6 +322,7 @@ window.Sound = (() => {
     source.start(trackStart, trackOffset);
   }
   function setScene(state) {
+    if (state !== scene || state?.phase !== 'playing') endReelScore();
     if (state !== scene) {
       stopMusic();
       trackOffset = 0;
@@ -291,6 +343,7 @@ window.Sound = (() => {
     if (enabled) wake();
     else {
       stopMusic();
+      endReelScore();
       if (effectsBus) {
         retire(effectsBus);
         effectsBus = makeEffectsBus();
@@ -299,5 +352,5 @@ window.Sound = (() => {
     if (master) master.gain.setTargetAtTime(enabled ? 0.83 : 0, ctx.currentTime, 0.006);
     return enabled;
   }
-  return { wake, play, playAt, setScene, toggle, get enabled() { return enabled; } };
+  return { wake, play, playAt, reelBeat, setScene, toggle, get enabled() { return enabled; } };
 })();
