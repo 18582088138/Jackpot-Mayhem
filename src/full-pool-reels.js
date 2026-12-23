@@ -4,8 +4,10 @@ window.FullPoolReels = (() => {
   const buffs = Object.keys(SlotOdds.buffs).map(id => 'buff:' + id);
   const faces = [...weapons, ...buffs, 'heart'];
   const branches = ['natural', 'buff', 'heal', 'weapon'];
+  const pityKinds = ['weapon', 'buff', 'heal'];
   const pick = (items, random) => items[Math.floor(random() * items.length)];
   const defaults = () => ({ natural: 70, buff: 10, heal: 10, weapon: 10 });
+  const pityDefaults = () => ({ weapon: 10, buff: 10, heal: 10 });
 
   // The factory shuffle happens only once. Independent spins always see the same
   // neighbours and wrapping seam at a given stop, including on a page reload.
@@ -43,9 +45,12 @@ window.FullPoolReels = (() => {
   function sample(rates, sevens, random = Math.random, eligibleWeapons = weapons) {
     const error = validate(rates);
     if (error) throw RangeError(error);
-    const activeLines = SlotOdds.enabledLines(sevens);
     let roll = random() * 100;
     const branch = branches.find(key => (roll -= rates[key]) < 0) ?? branches.findLast(key => rates[key] > 0);
+    return stopBoard(branch, sevens, random, eligibleWeapons);
+  }
+  function stopBoard(branch, sevens, random, eligibleWeapons) {
+    const activeLines = SlotOdds.enabledLines(sevens);
     let stops, targetLine = null, targetSymbol = null;
     if (branch === 'natural') {
       stops = strips.map(strip => Math.floor(random() * strip.length));
@@ -65,5 +70,38 @@ window.FullPoolReels = (() => {
     return { board, stops, branch, targetLine, targetSymbol, sevens, openRows: Math.min(3, 1 + sevens),
       activeLines, winningLines: SlotOdds.judge(board, sevens) };
   }
-  return { defaults, validate, strips, boardAt, sample };
+  function pityThreshold(rate) {
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw RangeError('每类保底率须在 0 到 100 之间。');
+    if (rate === 0) return Infinity;
+    const threshold = Math.ceil(100 / rate);
+    if (!Number.isSafeInteger(threshold)) throw RangeError('保底间隔超过可精确计数的范围。');
+    return threshold;
+  }
+  function validatePity(rates) {
+    try {
+      for (const kind of pityKinds) pityThreshold(rates?.[kind]);
+      return '';
+    } catch (error) {
+      return error.message;
+    }
+  }
+  function spinPity(rates, misses, sevens, random = Math.random, eligibleWeapons = weapons) {
+    if (!Number.isInteger(sevens) || sevens < 0 || sevens > 3) throw RangeError('幸运 7 数量须为 0 至 3 的整数。');
+    const due = pityKinds.filter(kind => {
+      const count = misses?.[kind];
+      if (!Number.isSafeInteger(count) || count < 0) throw RangeError('连续未中次数须为非负安全整数。');
+      return count >= pityThreshold(rates?.[kind]) - 1;
+    });
+    // Determine every owed category before rolling. A bonus line on the first
+    // board cannot remove an already-earned second or third performance.
+    const rounds = (due.length ? due : ['natural']).map(kind => stopBoard(kind, sevens, random, eligibleWeapons));
+    const won = new Set();
+    for (const { board, winningLines } of rounds) {
+      for (const id of winningLines) won.add(SlotOdds.kind(board[SlotOdds.lines[id][0]]));
+    }
+    const nextMisses = Object.fromEntries(pityKinds.map(kind => [kind,
+      won.has(kind) ? 0 : Math.min(Number.MAX_SAFE_INTEGER, misses[kind] + 1)]));
+    return { rounds, due, misses: nextMisses };
+  }
+  return { defaults, validate, strips, boardAt, sample, pityDefaults, pityThreshold, validatePity, spinPity };
 })();

@@ -150,5 +150,111 @@ assert.deepEqual([blank.cost, blank.xp, blank.rewards.length, role.coins], [3, 1
 role.coins = 0;
 assert.equal(StoryJackpot.drawBoard(role, () => { throw Error('Unaffordable draw was sampled'); }), null);
 
+const zero = { weapon: 0, buff: 0, heal: 0 };
+const pity = FullPoolReels.pityDefaults();
+const { pityThreshold, validatePity, spinPity } = FullPoolReels;
+assert.deepEqual(pity, { weapon: 10, buff: 10, heal: 10 });
+assert.equal(validatePity({ weapon: 100, buff: 100, heal: 100 }), '');
+for (const [rate, expected] of [[0, Infinity], [100, 1], [10, 10], [25, 4], [12.5, 8], [8, 13], [.5, 200]]) {
+  assert.equal(pityThreshold(rate), expected);
+}
+for (const rate of [-1, 101, NaN, Infinity, '10', undefined, Number.MIN_VALUE]) {
+  assert.throws(() => pityThreshold(rate), RangeError);
+  assert.ok(validatePity({ ...pity, heal: rate }));
+}
+for (const bad of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, null]) {
+  assert.throws(() => spinPity(pity, { ...zero, buff: bad }, 0), RangeError);
+}
+for (const badSevens of [-1, .5, 4]) assert.throws(() => spinPity(pity, zero, badSevens), RangeError);
+
+// Nine genuinely empty natural stops bring each 10% counter to 9. A single
+// paid tenth spin then gives every due category a physical performance.
+let misses = zero;
+for (let spin = 1; spin < 10; spin++) {
+  const result = spinPity(pity, misses, 3, sequence([0, 0, 0]));
+  assert.deepEqual(result.due, []);
+  assert.equal(result.rounds.length, 1);
+  assert.equal(result.rounds[0].branch, 'natural');
+  assert.deepEqual(result.misses, { weapon: spin, buff: spin, heal: spin });
+  misses = result.misses;
+}
+const three = spinPity(pity, misses, 3, () => .1);
+assert.deepEqual(three.due, ['weapon', 'buff', 'heal']);
+assert.deepEqual(three.rounds.map(round => round.branch), three.due);
+three.rounds.forEach(checkBoard);
+assert.deepEqual(three.misses, zero);
+assert.deepEqual(misses, { weapon: 9, buff: 9, heal: 9 });
+assert.deepEqual(zero, { weapon: 0, buff: 0, heal: 0 });
+
+// A natural weapon on spin 4 moves only the weapon's guarantee from 10 to 14.
+const cardStops = strips.map(strip => roll(strip.indexOf('cards'), strip.length));
+let staggered = zero;
+for (let spin = 1; spin <= 14; spin++) {
+  const result = spinPity(pity, staggered, 0, spin === 4 ? sequence(cardStops) : () => 0);
+  staggered = result.misses;
+  assert.deepEqual(result.due, spin === 10 ? ['buff', 'heal'] : spin === 14 ? ['weapon'] : []);
+  if (spin === 4) {
+    assert.equal(result.rounds[0].branch, 'natural');
+    assert.deepEqual(result.rounds[0].winningLines, [0]);
+    assert.equal(result.rounds[0].board[0], 'cards');
+    assert.deepEqual(staggered, { weapon: 0, buff: 4, heal: 4 });
+  }
+  if (spin === 10) assert.deepEqual(staggered, { weapon: 6, buff: 0, heal: 0 });
+}
+assert.deepEqual(staggered, { weapon: 0, buff: 4, heal: 4 });
+
+// On this legal stop triple, the guaranteed bottom-row nova comes with a
+// natural top-row speed buff. It resets buff misses even with its guarantee off.
+const mixedStops = strips.map(strip => strip.findIndex((face, i) =>
+  face === 'buff:speed' && strip[(i + 2) % strip.length] === 'nova'));
+assert.ok(mixedStops.every(stop => stop >= 0));
+const novaDraw = [roll(1, 5), .4, ...strips.map((strip, col) => {
+  const positions = strip.flatMap((id, i) => id === 'nova' ? [i] : []);
+  return roll(positions.indexOf((mixedStops[col] + 2) % strip.length), positions.length);
+})];
+const mixedSpin = spinPity({ ...zero, weapon: 100 }, { weapon: 1, buff: 16, heal: 20 },
+  3, sequence(novaDraw), ['nova']);
+assert.deepEqual(mixedSpin.due, ['weapon']);
+assert.deepEqual(mixedSpin.rounds[0].stops, mixedStops);
+assert.deepEqual(mixedSpin.misses, { weapon: 0, buff: 0, heal: 21 });
+const two = spinPity({ ...zero, weapon: 100, buff: 100 }, zero, 3,
+  sequence([...novaDraw, 0, 0, 0, 0, 0]), ['nova']);
+assert.deepEqual(two.rounds.map(round => round.branch), ['weapon', 'buff']);
+assert.ok(two.rounds[0].winningLines.includes(0));
+assert.deepEqual(two.misses, { weapon: 0, buff: 0, heal: 1 });
+
+const naturalHeart = spinPity(pity, { weapon: 2, buff: 3, heal: 6 }, 3, sequence(stops.map(i => roll(i, 120))));
+assert.deepEqual(naturalHeart.misses, { weapon: 3, buff: 4, heal: 0 });
+assert.equal(naturalHeart.rounds[0].winningLines.length, 5);
+const saturated = { weapon: Number.MAX_SAFE_INTEGER, buff: 31, heal: 42 };
+const disabled = spinPity(zero, saturated, 0, sequence([0, 0, 0]));
+assert.deepEqual(disabled.due, []);
+assert.deepEqual(disabled.misses, { weapon: Number.MAX_SAFE_INTEGER, buff: 32, heal: 43 });
+assert.deepEqual(spinPity({ ...zero, heal: 5 }, disabled.misses, 0, () => 0).due, ['heal']);
+
+const paidRole = { ...role, coins: 6, spins: 5, story: { sevens: 0 }, xp: 0, level: 1, need: 5,
+  player: { ...role.player, hp: 80, maxHp: 100, tempHp: 0, power: 1, haste: 1, bonus: { armor: 0 } } };
+const paid = StoryJackpot.drawPity(paidRole, pity, misses, () => 0);
+assert.deepEqual([paid.cost, paid.xp, paid.levelsGained, paidRole.coins, paidRole.spins], [6, 0, 0, 0, 6]);
+assert.deepEqual(paid.rounds.map(round => round.cost), [6, 0, 0]);
+assert.deepEqual(paid.rounds.map(round => round.rewards.length), [1, 1, 1]);
+assert.ok(paid.rounds.every(round => round.duration > 0 && round.xp === 0));
+assert.ok(paid.rounds[0].rewards[0].convertedFrom);
+assert.deepEqual([paidRole.player.power, paidRole.player.haste, paidRole.player.hp, paidRole.player.tempHp], [1.2, 1.1, 100, 10]);
+// A converted weapon still resets the weapon counter according to the symbols.
+const convertedRole = { ...paidRole, coins: 7 };
+const onlyWeapon = StoryJackpot.drawPity(convertedRole, { ...zero, weapon: 100 }, { ...zero, buff: 7, heal: 8 }, () => 0);
+assert.deepEqual(onlyWeapon.misses, { weapon: 0, buff: 8, heal: 9 });
+assert.equal(StoryJackpot.drawPity(paidRole, pity, zero, () => { throw Error('Unaffordable trial sampled'); }), null);
+paidRole.coins = 20;
+assert.throws(() => StoryJackpot.drawPity(paidRole, { ...pity, heal: -1 }, zero), RangeError);
+assert.deepEqual([paidRole.coins, paidRole.spins], [20, 6]);
+paidRole.story.sevens = 3;
+const emptyPity = StoryJackpot.drawPity(paidRole, pity, zero, sequence([0, 0, 0]));
+assert.deepEqual([emptyPity.xp, emptyPity.rounds[0].xp, paidRole.spins, paidRole.coins], [35, 35, 7, 13]);
+assert.ok(emptyPity.levelsGained > 0);
+assert.equal(emptyPity.levelsGained, paidRole.level - 1);
+
 console.log('Full-pool reels: all faces, legal stops, natural independence, explicit guarantees and incidental wins.');
-console.log('Five open lines, default branch mix, 0–5 wins (%)', mixed.map(p => p.toFixed(4)).join(', '));
+console.log('Legacy branch sampler, five open lines, 0–5 wins (%)', mixed.map(p => p.toFixed(4)).join(', '));
+console.log('Hard pity: due dates, natural resets, two/three physical rounds, one wager, overflow and all-empty XP.');

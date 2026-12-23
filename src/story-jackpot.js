@@ -66,20 +66,13 @@ window.StoryJackpot = (() => {
       ? SlotOdds.sample(odds, sevens, random, eligible) : SlotOdds.preview(odds, sevens, previewCount, random, eligible),
       config ?? SlotOdds.load(mode(state)));
   }
-  function drawBoard(state, makeBoard, config = SlotOdds.defaults()) {
-    const price = cost(state);
-    const inBag = state.phase === 'paused' && state.pauseKind === 'bag';
-    if ((state.phase !== 'playing' && !inBag) || state.coins < price) return null;
-    const { newWeapons, upgrades } = pool(state, config);
-    const sevens = state.story?.sevens ?? 0;
-    const result = makeBoard(sevens, [...newWeapons, ...upgrades], config);
+  function settleBoard(state, result, price, xp) {
     const rewards = result.winningLines.map(lineId => {
       const symbol = result.board[SlotOdds.lines[lineId][0]];
       const kind = SlotOdds.kind(symbol);
       const reward = kind === 'heal' ? heal(state) : kind === 'buff' ? rewardBuff(state.player, symbol) : rewardWeapon(state, symbol);
       return { lineId, symbol, ...reward };
     });
-    const xp = rewards.length ? 0 : price * result.activeLines.length;
     const levelsGained = xp ? Progression.gainExperience(state, xp) : 0;
     let summary = rewards[0];
     if (rewards.length > 1) {
@@ -94,10 +87,28 @@ window.StoryJackpot = (() => {
       summary = { kind: 'xp', icon: 'ticketRoll', name: '经验 +' + xp,
         detail: price + ' 币 × ' + result.activeLines.length + ' 条有效线' + (levelsGained ? '，升至 Lv.' + state.level : '') + '。' };
     }
-    state.spins++;
-    state.coins -= price;
     const duration = 1.04 + Math.max(0, rewards.length - 1) * 0.15 + (rewards.length === 5 ? 0.24 : 0);
     return { ...summary, ...result, rewards, xp, levelsGained, cost: price, duration };
   }
-  return { lines: SlotOdds.lines, visibleRows, enabledLines: SlotOdds.enabledLines, judge: SlotOdds.judge, cost, pool, draw, drawBoard };
+  function purchase(state, makeSpin, config) {
+    const price = cost(state);
+    const inBag = state.phase === 'paused' && state.pauseKind === 'bag';
+    if ((state.phase !== 'playing' && !inBag) || state.coins < price) return null;
+    const { newWeapons, upgrades } = pool(state, config);
+    const spin = makeSpin(state.story?.sevens ?? 0, [...newWeapons, ...upgrades]);
+    const won = spin.rounds.some(round => round.winningLines.length);
+    const xp = won ? 0 : price * spin.rounds[0].activeLines.length;
+    const rounds = spin.rounds.map((round, i) => settleBoard(state, round, i === 0 ? price : 0, i === 0 ? xp : 0));
+    state.spins++;
+    state.coins -= price;
+    return { ...spin, rounds, cost: price, xp, levelsGained: rounds[0].levelsGained };
+  }
+  function drawBoard(state, makeBoard, config = SlotOdds.defaults()) {
+    const spin = purchase(state, (sevens, eligible) => ({ rounds: [makeBoard(sevens, eligible, config)] }), config);
+    return spin?.rounds[0] ?? null;
+  }
+  function drawPity(state, rates, misses, random = Math.random) {
+    return purchase(state, (sevens, eligible) => FullPoolReels.spinPity(rates, misses, sevens, random, eligible), SlotOdds.defaults());
+  }
+  return { lines: SlotOdds.lines, visibleRows, enabledLines: SlotOdds.enabledLines, judge: SlotOdds.judge, cost, pool, draw, drawBoard, drawPity };
 })();
