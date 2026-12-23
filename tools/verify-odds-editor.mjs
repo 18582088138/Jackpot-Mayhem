@@ -18,6 +18,19 @@ export async function verifyOddsEditor(atlas, url) {
     await rate('weapon').fill('0');
     assert.ok(await apply.isDisabled());
     assert.ok(await atlas.locator('#odds-simulate').isDisabled());
+    const [trial] = await Promise.all([
+      atlas.waitForEvent('popup'),
+      atlas.locator('#odds-weapon-lab').click(),
+    ]);
+    try {
+      await trial.waitForFunction(() => document.querySelector('#lab-branch-total')?.textContent.includes('100%'));
+      assert.equal(await trial.locator('#lab-model').inputValue(), 'full');
+      assert.equal(await trial.locator('[data-branch="natural"]').inputValue(), '70');
+      await trial.locator('#lab-full-simulate').click();
+      assert.equal(await trial.locator('#lab-full-sim-result').getAttribute('data-total'), '10000');
+    } finally {
+      await trial.close();
+    }
     for (const [key, value] of [['buff', '0'], ['heal', '0'], ['miss', '100']]) await rate(key).fill(value);
     assert.equal(await game.evaluate(() => SlotOdds.load('story').rates.miss), 10, 'Draft changed an open game');
     await atlas.locator('#odds-sevens').selectOption('3');
@@ -28,6 +41,7 @@ export async function verifyOddsEditor(atlas, url) {
     try {
       const miss = lab.locator('#lab-rates [data-rate="miss"]');
       await miss.waitFor();
+      assert.equal(await lab.locator('#lab-model').inputValue(), 'live');
       assert.equal(await miss.inputValue(), '100');
       assert.equal(await lab.locator('#lab-sevens').inputValue(), '3');
       assert.equal(await lab.evaluate(() => typeof window.Game), 'undefined');

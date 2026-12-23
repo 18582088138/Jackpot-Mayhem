@@ -128,19 +128,21 @@
         <div class="odds-heading">
           <div>
             <h1 id="odds-title" tabindex="-1">摇奖赔率</h1>
-            <p>每条已开启的线使用同一组概率。多线中奖逐线发奖，整盘全空补偿「金币花费 × 已开线数」点经验。</p>
+            <p>在全武器试验中，三根滚轴各装有全部 34 种武器，可直接拉杆体验自然连线和定向中奖。</p>
           </div>
-          <div class="odds-heading-actions">
-            <div class="odds-modes" role="group" aria-label="选择奖池">
-              <button type="button" data-odds-mode="story" aria-pressed="true">正式局</button>
-              <button type="button" data-odds-mode="test" aria-pressed="false">三分钟测试局</button>
-            </div>
-            <a id="odds-lab" class="odds-primary" role="link" target="_blank" rel="noopener">打开角子机试机台 <span aria-hidden="true">↗</span></a>
+          <a id="odds-weapon-lab" class="odds-primary" href="slot-lab.html" target="_blank" rel="noopener">全武器试摇 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="odds-heading-actions">
+          <div class="odds-modes" role="group" aria-label="选择实战奖池">
+            <button type="button" data-odds-mode="story" aria-pressed="true">正式局</button>
+            <button type="button" data-odds-mode="test" aria-pressed="false">三分钟测试局</button>
           </div>
+          <a id="odds-lab" class="odds-secondary" role="link" target="_blank" rel="noopener">用实战草稿试摇 <span aria-hidden="true">↗</span></a>
         </div>
         <div class="odds-layout">
           <div class="odds-panel">
-            <h2>单线奖池</h2>
+            <h2>实战单线奖池</h2>
+            <p>每条已开线使用同一组概率。多线中奖逐线发奖，整盘全空补偿「金币花费 × 已开线数」点经验。</p>
             <div id="odds-bar" class="odds-bar" aria-hidden="true"></div>
             <table class="odds-table">
               <thead><tr><th scope="col">结果</th><th scope="col">生效概率</th><th scope="col">草稿概率</th></tr></thead>

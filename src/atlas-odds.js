@@ -134,7 +134,9 @@
     lab.title = error || (mode === 'story' ? '在新标签页用当前草稿与所选线数试摇' : '用测试局草稿试摇，按实战开放上排');
     if (error) lab.removeAttribute('href');
     else {
-      const options = new URLSearchParams({ mode, sevens: mode === 'story' ? get('odds-sevens').value : 0, config: JSON.stringify(draft) });
+      const options = new URLSearchParams({
+        model: 'live', mode, sevens: mode === 'story' ? get('odds-sevens').value : 0, config: JSON.stringify(draft),
+      });
       lab.href = 'slot-lab.html#' + options;
     }
   }
