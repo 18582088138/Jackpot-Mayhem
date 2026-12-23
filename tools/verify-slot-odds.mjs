@@ -67,3 +67,22 @@ for (const kind of kinds) {
     }
   }
 }
+
+// The lab can audition every attainable tier even if the normal configuration
+// makes it impossible. Recount triples from the actual nine visible symbols.
+for (const [sevens, open] of axes.entries()) {
+  for (let tier = 0; tier <= open.length; tier++) {
+    for (const miss of [0, 10, 100]) {
+      const draft = SlotOdds.defaults();
+      draft.rates = { weapon: 0, buff: 0, heal: 100 - miss, miss };
+      for (let n = 0; n < 32; n++) {
+        const spin = SlotOdds.preview(draft, sevens, tier, random);
+        const wins = open.filter(line => visibleKind(spin.board, line) !== 'miss');
+        assert.equal(wins.length, tier);
+        assert.deepEqual(new Set(spin.winningLines), new Set(wins));
+      }
+      assert.equal(draft.rates.miss, miss);
+    }
+  }
+  assert.throws(() => SlotOdds.preview(config, sevens, open.length + 1), RangeError);
+}

@@ -61,13 +61,16 @@ window.StoryJackpot = (() => {
       ...(from ? { fromLevel: from, toLevel: to } : {}),
     };
   }
-  function draw(state, random = Math.random) {
+  function draw(state, random = Math.random, config, previewCount = null) {
     const price = cost(state);
     const inBag = state.phase === 'paused' && state.pauseKind === 'bag';
     if ((state.phase !== 'playing' && !inBag) || state.coins < price) return null;
-    const config = SlotOdds.load(mode(state));
+    config ??= SlotOdds.load(mode(state));
     const { newWeapons, upgrades } = pool(state, config);
-    const result = SlotOdds.sample(config, state.story?.sevens ?? 0, random, [...newWeapons, ...upgrades]);
+    const sevens = state.story?.sevens ?? 0;
+    const eligible = [...newWeapons, ...upgrades];
+    const result = previewCount === null ? SlotOdds.sample(config, sevens, random, eligible)
+      : SlotOdds.preview(config, sevens, previewCount, random, eligible);
     const rewards = result.winningLines.map(lineId => {
       const symbol = result.board[SlotOdds.lines[lineId][0]];
       const kind = SlotOdds.kind(symbol);

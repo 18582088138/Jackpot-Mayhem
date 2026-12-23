@@ -102,9 +102,8 @@ window.SlotOdds = (() => {
     const missing = pick(pick(missingGroups, random), random);
     return active.filter(id => !missing.includes(id));
   }
-  function sample(config, sevens, random = Math.random, eligible = weaponIds) {
+  function buildBoard(config, sevens, hits, random, eligible) {
     const activeLines = enabledLines(sevens);
-    const hits = chooseWins(activeLines, config.rates.miss, random);
     const board = new Array(9);
     // Lines touching at a cell share a prize; disjoint groups can pay different prizes.
     let groups = [];
@@ -131,5 +130,24 @@ window.SlotOdds = (() => {
     }
     return { board, sevens, openRows: Math.min(3, 1 + sevens), activeLines, winningLines: judge(board, sevens) };
   }
-  return { lines, buffs, defaults, load, save, validate, enabledLines, judge, kind, sample };
+  function sample(config, sevens, random = Math.random, eligible = weaponIds) {
+    return buildBoard(config, sevens, chooseWins(enabledLines(sevens), config.rates.miss, random), random, eligible);
+  }
+  function preview(config, sevens, count, random = Math.random, eligible = weaponIds) {
+    const active = enabledLines(sevens);
+    if (!Number.isInteger(count) || count < 0 || count > active.length) throw RangeError('指定中奖线数超出当前开线数。');
+    // At most 32 subsets. Keep only layouts where each losing line has a free
+    // cell, so the preview also works with a single enabled prize symbol.
+    const layouts = [];
+    for (let mask = 0; mask < 2 ** active.length; mask++) {
+      const hits = active.filter((id, i) => mask & (1 << i));
+      if (hits.length !== count) continue;
+      const occupied = new Set(hits.flatMap(id => lines[id]));
+      if (active.every(id => hits.includes(id) || lines[id].some(cell => !occupied.has(cell)))) layouts.push(hits);
+    }
+    // When a user explicitly previews a win on an all-miss configuration, show hearts.
+    const odds = count && config.rates.miss === 100 ? { ...config, rates: { weapon: 0, buff: 0, heal: 100, miss: 0 } } : config;
+    return buildBoard(odds, sevens, pick(layouts, random), random, eligible);
+  }
+  return { lines, buffs, defaults, load, save, validate, enabledLines, judge, kind, sample, preview };
 })();
