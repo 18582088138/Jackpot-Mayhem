@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installGameClock } from './verify-clock.mjs';
+import { verifyOddsEditor } from './verify-odds-editor.mjs';
 import { verifyMachine, verifyTemporaryHealth } from './verify-story-machine.mjs';
 
 const venues = ['film', 'popcorn', 'puppet', 'duck', 'roulette'];
@@ -349,7 +350,9 @@ async function verifyOffline(browser) {
     execFileSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
       ['-m', 'zipfile', '-e', archive, directory], { windowsHide: true });
     await verifyTouch(context, pathToFileURL(join(directory, 'index.html')).href);
-    console.log('Lucky 7: extracted release ZIP, offline phone admission, touch entry, exit and machine.');
+    const atlas = await context.newPage();
+    await verifyOddsEditor(atlas, pathToFileURL(join(directory, 'atlas.html')).href);
+    console.log('Lucky 7: extracted release ZIP, offline phone admission, machine, atlas simulation and live odds changes.');
   } finally {
     await context.close();
     await rm(directory, { recursive: true, force: true });
