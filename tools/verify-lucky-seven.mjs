@@ -83,7 +83,6 @@ async function clearVenue(page, id) {
 }
 
 async function spinAfterPickup(page, sevens, price) {
-  const rows = Math.min(3, sevens + 1);
   const balance = await page.evaluate(price => {
     const s = Game.state;
     s.coins = Math.max(s.coins, price);
@@ -92,15 +91,25 @@ async function spinAfterPickup(page, sevens, price) {
   await page.keyboard.press('b');
   assert.deepEqual(await page.evaluate(() => [Game.state.phase, Game.state.spins, Game.state.coins,
     document.querySelector('dialog').open]), ['playing', price, balance - price, false]);
-  await page.evaluate(() => advance(15));
+  await page.evaluate(() => advance(38));
   const board = await page.locator('#story-board').getAttribute('aria-label');
-  const symbols = board.match(/红心|扑克牌|铃铛/g) || [];
-  const spin = await page.evaluate(() => Game.state.lastSpin);
-  const names = { heart: '红心', cards: '扑克牌', bell: '铃铛' };
-  assert.deepEqual(symbols, spin.board.slice(0, 3 * rows).map(id => names[id]));
-  const lines = [[0,1,2], [3,4,5], [6,7,8], [0,4,8], [6,4,2]].slice(0, sevens === 3 ? 5 : rows);
-  const wins = lines.flatMap(([a,b,c], i) => symbols[a] === symbols[b] && symbols[b] === symbols[c] ? [i] : []);
-  assert.deepEqual(spin.winningLines, wins);
+  const { spin, names } = await page.evaluate(() => {
+    const spin = Game.state.lastSpin;
+    const names = spin.board.map(id => id === 'heart' ? '红心' : id.startsWith('buff:') ?
+      SlotOdds.buffs[id.slice(5)].name : Catalog.weapons[id].name);
+    return { spin, names };
+  });
+  const lines = [[0,1,2], [3,4,5], [6,7,8], [0,4,8], [6,4,2]];
+  const active = [[0], [0,2], [0,1,2], [0,1,2,3,4]][sevens];
+  for (const [row, label] of ['上横线：', '中横线：', '下横线：'].entries()) {
+    assert.equal(board.includes(label), active.includes(row));
+    if (active.includes(row)) assert.ok(board.includes(label + names.slice(3*row, 3*row+3).join('、')));
+  }
+  const wins = active.filter(id => {
+    const [a,b,c] = lines[id];
+    return spin.board[a] === spin.board[b] && spin.board[b] === spin.board[c];
+  });
+  assert.deepEqual(new Set(spin.winningLines), new Set(wins));
   assert.equal(spin.cost, price);
 }
 
@@ -293,7 +302,7 @@ async function verifySchedule(page) {
   await page.evaluate(() => {
     const s = Game.state, enemy = s.enemies.find(e => !e.boss);
     s.weapons = {};
-    Object.assign(s.player, { hp: 1, invul: 0, x: enemy.x, y: enemy.y });
+    Object.assign(s.player, { hp: 1, tempHp: 0, invul: 0, x: enemy.x, y: enemy.y });
     advance(3);
   });
   assert.equal(await page.evaluate(() => Game.state.phase), 'over');

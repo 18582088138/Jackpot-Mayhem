@@ -86,6 +86,9 @@
               <div id="boss-bar" hidden><span></span><b></b></div>
               <button id="story-action" hidden></button>
               <div id="toast" role="status"></div>
+              <div id="field-machine" aria-hidden="true" hidden>
+                <canvas width="255" height="150"></canvas><span></span>
+              </div>
               <button class="touch-action" id="touch-spin" aria-label="摇奖"><i data-icon="lever"></i></button>
               <button class="touch-action" id="touch-dash" aria-label="冲刺"><i data-icon="bolt"></i></button>
               <div id="stick" hidden><b></b></div>
@@ -130,15 +133,7 @@
               <span class="screw s1"></span><span class="screw s2"></span>
             </div>
             <div class="cabinet-body">
-              <div class="reel-frame">
-                <div class="reels">
-                  <div><canvas class="reel" width="140" height="130"></canvas></div>
-                  <div><canvas class="reel" width="140" height="130"></canvas></div>
-                  <div><canvas class="reel" width="140" height="130"></canvas></div>
-                </div>
-                <span class="pay-left"></span><span class="pay-right"></span>
-              </div>
-              <div id="story-case" hidden></div>
+              <div id="story-case"></div>
               <div class="wallet">
                 <span><i data-icon="coin"></i> <span id="wallet-label">投币进度</span></span><strong><b id="coins">0</b><span id="wallet-cost"> / 5</span></strong>
               </div>
@@ -227,6 +222,7 @@
     <script src="src/boss-loot.js"></script>
     <script src="src/combat-art.js"></script>
     <script src="src/stages.js"></script>
+    <script src="src/slot-odds.js"></script>
     <script src="src/story-jackpot.js"></script>
     <script src="src/story-run.js"></script>
     <script src="src/admission-art.js"></script>

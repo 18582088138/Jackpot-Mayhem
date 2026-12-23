@@ -41,8 +41,7 @@
     c.clearRect(0, 0, el.width, el.height);
     fn(c, el);
   }
-  let symbols = ['cherry', 'seven', 'star'],
-    dialogType = '',
+  let dialogType = '',
     spinAnimation = 0,
     prize = null,
     toastTimer,
@@ -51,9 +50,9 @@
     lastDash = '',
     guideFromPause = false,
     spinning = false;
-  let reelFaces = [];
-  let spinInBag = false, previousSevens = -1, spinStartStops = [0, 0, 0];
-  const storyAvailable = () => typeof Game.storyAction === 'function' && !!window.StoryRun && !!window.StoryJackpot?.strips && !!World.setStoryArea;
+  let spinInBag = false, previousSevens = -1, reelStrips, spinElapsed = 0, pocketTimer;
+  const compactLayout = matchMedia('(max-width: 760px)');
+  const storyAvailable = () => typeof Game.storyAction === 'function' && !!window.StoryRun && !!window.SlotOdds && !!World.setStoryArea;
   const spinCost = s => s.story ? StoryJackpot.cost(s) : Game.mode.spinCost;
   let screen = 'title', bookingOrigin = 'title';
   function switchScreen(next) {
@@ -121,27 +120,6 @@
     switchScreen('game');
     show(bookingOrigin);
   }
-  function reel(canvas, id, offset = 0) {
-    drawCanvas(canvas, (c, a) => {
-      const w = a.width,
-        h = a.height;
-      const sy = h / 2 + offset;
-      for (const dy of [-h, h])
-        Art.local(c, w / 2, sy + dy * 0.67, 0.78, 0, () => {
-          c.globalAlpha = 0.14;
-          Art.symbol(c, id === 'cherry' ? 'star' : 'cherry', 0, 0);
-          c.globalAlpha = 1;
-        });
-      const level = Game.state?.weapons[id] ?? 1;
-      Art.local(c, w / 2, sy, Math.min(w / 61, h / 70), -0.055, () =>
-        c.drawImage(Art.symbolTile(id, level), -40, -40, 80, 80));
-      c.fillStyle = '#81684b';
-      c.globalAlpha = 0.07;
-      c.fillRect(0, 0, w, 5);
-      c.fillRect(0, h - 4, w, 4);
-      c.globalAlpha = 1;
-    });
-  }
   const reelStops = StoryUI.stopTimes;
   const reelStopPitch = [0.80, 1, 1.24];
   function mountMachine(host, boardId, cost) {
@@ -159,32 +137,38 @@
     }
     host.replaceChildren(machine);
   }
-  function updateReels(animation = 0) {
-    if (Game.state?.story) {
-      let teeth = 0;
-      const sevens = Game.state.story.sevens;
-      const result = spinning || prize?.sevens === sevens ? prize : null;
-      const stops = !result && prize ? prize.stopIndexes : spinStartStops;
-      for (const a of [get('story-board'), get('bag-board')]) {
-        if (a) {
-          a.closest('.story-machine').classList.toggle('turning', spinning);
-          teeth = StoryUI.drawBoard(a, sevens, result, spinning ? Math.max(0.001, animation) : 1, stops);
-        }
+  function updateReels() {
+    const side = get('story-board');
+    if (!side) return;
+    const sevens = Game.state.story?.sevens ?? 0;
+    const result = spinning || prize?.sevens === sevens ? prize : null;
+    const elapsed = spinning ? spinElapsed : Infinity;
+    const teeth = StoryUI.drawBoard(side, sevens, result, elapsed, spinning ? reelStrips : undefined);
+    const count = StoryUI.litCount(result, elapsed);
+    const awarded = result && elapsed >= reelStops[2];
+    const headline = awarded ? StoryUI.ranks[count] : 'JACKPOT';
+    for (const canvas of [side, dialogType === 'bag' ? get('bag-board') : null]) {
+      if (!canvas) continue;
+      if (canvas !== side) {
+        canvas.getContext('2d').drawImage(side, 0, 0);
+        canvas.dataset.stopped = side.dataset.stopped;
+        canvas.dataset.litLines = side.dataset.litLines;
+        if (!spinning) canvas.setAttribute('aria-label', side.getAttribute('aria-label'));
       }
-      return teeth;
+      const cabinet = canvas.closest('.story-machine');
+      cabinet.classList.toggle('turning', spinning && elapsed < reelStops[2]);
+      cabinet.dataset.wins = count;
+      const crown = cabinet.querySelector('.machine-crown b');
+      if (crown.textContent !== headline) crown.textContent = headline;
     }
-    for (const elements of [document.querySelectorAll('.reel'), document.querySelectorAll('.dialog-reel')])
-      elements.forEach((a, i) => {
-        const moving = animation > 0 && animation < reelStops[i];
-        reel(
-          a,
-          moving
-            ? reelFaces[(Math.floor(animation * 21) + Game.state.spins * 7 +
-                i * Math.ceil(reelFaces.length / 3)) % reelFaces.length]
-            : symbols[i],
-          moving ? Math.sin(animation * 40 + i) * 7 : 0,
-        );
-      });
+    const pocket = get('field-machine');
+    if (!pocket.hidden && compactLayout.matches) {
+      const preview = pocket.querySelector('canvas');
+      preview.getContext('2d').drawImage(side, 0, 0, preview.width, preview.height);
+      pocket.querySelector('span').textContent = awarded ? (count ? headline : '经验 +' + result.xp) : '摇奖中';
+      pocket.dataset.wins = count;
+    }
+    return teeth;
   }
   function artIcon(el, id, level = 1) {
     drawCanvas(el, (c, a) => {
@@ -332,7 +316,7 @@
     get('kills').textContent = s.kills;
     get('coins').textContent = s.coins;
     const cost = spinCost(s);
-    if (s.story) get('story-case').querySelector('.price-plate b').textContent = cost;
+    get('story-case').querySelector('.price-plate b').textContent = cost;
     get('wallet-cost').textContent = s.story ? ' 枚' : ' / ' + cost;
     [...get('lamps').children].forEach((el, i) => el.classList.toggle('on', i < s.coins));
     const ready = s.phase === 'playing' && !spinning && s.coins >= cost;
@@ -340,9 +324,7 @@
     get('touch-spin').classList.toggle('ready', ready);
     get('spin').querySelector('span').textContent = spinning ? '摇奖中…' : '投入 ' + cost + ' 币 · 摇奖';
     get('touch-spin').setAttribute('aria-label', '投入 ' + cost + ' 币摇奖');
-    get('spin-note').textContent =
-      s.story ? StoryUI.lineSummary(s.story.sevens) :
-      s.coins >= cost ? '硬币已集满，可以启动摇奖' : '集满 5 枚硬币，摇取武器或属性';
+    get('spin-note').textContent = StoryUI.lineSummary(s.story?.sevens ?? 0);
     get('level').textContent = s.level;
     healthHud(p);
     get('xp').textContent = s.xp + ' / ' + s.need;
@@ -473,7 +455,7 @@
   function prizeList(s) {
     const { newWeapons, upgrades } = Game.prizePool();
     const ids = [...newWeapons, ...upgrades].sort((a, b) => Catalog.weapons[a].number - Catalog.weapons[b].number);
-    if (!ids.length) return '<p>本局武器均已满级，可摇取属性加成。</p>';
+    if (!ids.length) return '<p>当前奖池没有可新增或强化的武器。</p>';
     const items = ids.map((id) => {
       const weapon = Catalog.weapons[id];
       const level = s.weapons[id] ? '强化至 Lv.' + (s.weapons[id] + 1) : '新武器';
@@ -496,48 +478,36 @@
     dialogType = type;
     const s = Game.state;
     let out;
-    if (type === 'bag' && s.story) {
-      const cost = spinCost(s);
+    if (type === 'bag') {
+      const cost = spinCost(s), sevens = s.story?.sevens ?? 0;
       out = top('POCKET MACHINE', '口袋摇奖机') +
-        '<p class="story-line-count">幸运 7　' + s.story.sevens + ' / 3　·　' + StoryUI.lineSummary(s.story.sevens) + '</p>' +
-        '<div id="bag-case"></div><div class="wallet"><span>持有硬币</span><strong>' + s.coins + ' 枚</strong></div>';
-      if (prize && !spinning) out += '<p role="status" class="prize-text"><b>' + prize.name + '</b><br>' +
-        prize.detail + '<br>本次投入 ' + prize.cost + ' 币 · ' + StoryUI.lineSummary(prize.sevens ?? s.story.sevens, prize) +
-        (prize.winningLines.length > 1 ? '<br>本次按' + StoryUI.payNames[prize.paidLine] + '发奖' : '') + '</p>';
-      out += (s.coins < cost ? '<p>还差 ' + (cost - s.coins) + ' 枚硬币</p>' : '') +
-        (spinning ? '' : prizeList(s)) + button('close', '返回巡游', false);
-    } else if (type === 'bag') {
-      out =
-        top('POCKET MACHINE', '口袋摇奖机') +
-        '<div class="modal-reels">' +
-        [0, 1, 2].map(() => '<canvas width="140" height="130" class="dialog-reel"></canvas>').join('') +
-        '</div><div class="wallet"><span><i data-icon="coin"></i> 持有硬币</span><strong>' +
-        s.coins +
-        ' 枚</strong></div>';
+        '<p class="story-line-count">' + (s.story ? '幸运 7　' + sevens + ' / 3' : '三分钟测试机台') +
+        '　·　' + StoryUI.lineSummary(sevens) + '</p><div id="bag-case"></div>' +
+        '<div class="wallet"><span>持有硬币</span><strong>' + s.coins + ' 枚</strong></div>';
       if (prize && !spinning) {
-        if (prize.fromLevel) {
-          const forms = [prize.fromLevel, prize.toLevel].map(level =>
-            '<figure><canvas width="120" height="120" data-form-level="' + level +
+        const evolution = prize.rewards.find(reward => reward.fromLevel);
+        if (evolution) {
+          const forms = [evolution.fromLevel, evolution.toLevel].map(level =>
+            '<figure><canvas width="120" height="120" data-form-level="' + level + '" data-weapon="' + evolution.icon +
             '" aria-hidden="true"></canvas><figcaption>Lv.' + level + ' · ' +
-            Art.weaponFinish(prize.icon,level) + '</figcaption></figure>');
+            Art.weaponFinish(evolution.icon, level) + '</figcaption></figure>');
           out += '<div class="prize-evolution">' + forms.join('<span aria-hidden="true">→</span>') + '</div>';
         }
-        out += '<p class="prize-text"><b>' + prize.name + '</b><br>' + prize.detail + '</p>';
-      } else out += '<p>每次投入 5 枚硬币，可获得一件武器、武器强化或本局属性加成。</p>';
-      out +=
-        button(
-          'draw',
-          spinning ? '摇奖中…' : s.coins >= 5 ? '投入 5 币 · 拉动摇杆' : '还差 ' + (5 - s.coins) + ' 枚硬币',
-          true,
-          spinning || s.coins < 5,
-        ) + (spinning ? '' : prizeList(s)) + button('close', '返回广场', false);
+        out += '<div class="prize-text" role="status"><b>' + StoryUI.ranks[prize.winningLines.length] + '</b>' +
+          '<p>本次投入 ' + prize.cost + ' 币 · ' + StoryUI.lineSummary(prize.sevens, prize) + '</p>' +
+          (prize.rewards.length ? '<ul>' + prize.rewards.map(r =>
+            '<li>' + StoryUI.payNames[r.lineId] + ' · ' + r.name + '　' + r.detail + '</li>').join('') + '</ul>' :
+            '<p>' + prize.detail + '</p>') + '</div>';
+      }
+      out += (s.coins < cost ? '<p>还差 ' + (cost - s.coins) + ' 枚硬币</p>' : '') +
+        (spinning ? '' : prizeList(s)) + button('close', s.story ? '返回巡游' : '返回广场', false);
     } else if (type.startsWith('roster-')) {
       out = roster(Number(type.slice(7)));
     } else if (type === 'guide' && (screen === 'game' ? s.story : storyAvailable())) {
       out = top('FIELD MANUAL', '游园手册') +
         '<p>幸运 7 巡游限时 30 分钟。到门前按 E 或点互动按钮进馆。清退三批怪客、击败馆主，领取幸运 7 或宝箱。拿到幸运 7 的馆主会追逐你。集齐三枚后，回到广场中央拉杆挑战安可先生。</p>' +
         guideControls() +
-        '<p>正式机台首摇花 1 币，之后每次加 1 币。开局就能在顶排连出三同。三张牌给武器，三颗红心回血，三只铃铛给本局增益。满血后多出的治疗会叠成彩色临时血条，受伤时先扣临时生命。所有开放线都没有三同则获得 1 点经验。第一枚幸运 7 开中排，第二枚开下排，第三枚再开两条对角线。多线命中也只发一份奖。</p>' +
+        '<p>正式机台首摇花 1 币，之后每次加 1 币。开局就能在顶排连出三同。相同武器或属性徽章三连就获得对应奖励，三颗红心回血。满血后多出的治疗会叠成彩色临时血条，受伤时先扣临时生命。第一枚幸运 7 开下排，第二枚开中排，第三枚开两条对角线。多条线命中逐条发奖。整盘全空时获得角色经验，点数等于本次投入金币乘以已开线数。</p>' +
         (screen === 'game' ? '' : '<p>三分钟测试场使用独立的五币机台，撑到终场并击败三座设施即可通关。</p>') + button('close', guideFromPause ? '返回暂停菜单' : '返回');
     } else if (type === 'guide') {
       out =
@@ -587,7 +557,7 @@
         button('stages', '重新选关', false) + button('title', '返回主菜单', false);
     }
     body.innerHTML = out;
-    if (type === 'bag' && s.story) mountMachine(get('bag-case'), 'bag-board', spinCost(s));
+    if (type === 'bag') mountMachine(get('bag-case'), 'bag-board', spinCost(s));
     bindDialogShortcuts(type);
     dialog.classList.toggle('roster-dialog', type.startsWith('roster-'));
     dialog.scrollTop = 0;
@@ -599,7 +569,7 @@
     if (type === 'bag') {
       updateReels();
       for (const canvas of body.querySelectorAll('[data-form-level]')) {
-        artIcon(canvas,prize.icon,Number(canvas.dataset.formLevel));
+        artIcon(canvas, canvas.dataset.weapon, Number(canvas.dataset.formLevel));
       }
       const pool = body.querySelector('.prize-pool');
       pool?.addEventListener('toggle', () => {
@@ -631,20 +601,46 @@
     }
     Game.resume();
   }
+  function experienceFeedback() {
+    const track = get('xp-fill').parentElement;
+    const pocket = get('field-machine');
+    const origin = !pocket.hidden && compactLayout.matches ? pocket : get('story-board');
+    const from = origin.getBoundingClientRect(), to = track.getBoundingClientRect();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !from.width || !to.width) return;
+    const targetX = to.left + to.width * .5, targetY = to.top + to.height * .5;
+    for (let i = 0; i < 3; i++) {
+      const spark = document.createElement('i');
+      spark.className = 'reel-xp-spark';
+      spark.setAttribute('aria-hidden', 'true');
+      document.body.append(spark);
+      const x = from.left + from.width / 2, y = from.bottom - 5;
+      const flight = spark.animate([
+        { transform: 'translate(' + x + 'px,' + y + 'px) rotate(15deg)', opacity: 0 },
+        { transform: 'translate(' + (x + (targetX - x) * .18) + 'px,' + (y - 18) + 'px) rotate(70deg)', opacity: 1, offset: .25 },
+        { transform: 'translate(' + targetX + 'px,' + targetY + 'px) scale(.6)', opacity: 0 },
+      ], { duration: 410, delay: i * 45, easing: 'ease-in-out' });
+      flight.onfinish = () => spark.remove();
+    }
+    track.animate([{ boxShadow: '0 0 9px 2px #97efdb' }, { boxShadow: 'none' }], { delay: 320, duration: 350 });
+  }
   function settleDraw(stayInBag) {
     spinning = false;
     spinInBag = false;
     if (stayInBag) show('bag');
-    else toast(prize.name + ' · ' + prize.detail);
+    const count = prize.winningLines.length;
+    const summary = count > 1 ? prize.detail : prize.name;
     const receipt = get('story-effect');
-    receipt.textContent = '上次摇奖 · ' + prize.name + (prize.cost ? ' · 投入 ' + prize.cost + ' 币' : '') +
-      (prize.kind === 'heal' ? ' · ' + prize.detail : '');
+    receipt.textContent = StoryUI.ranks[count] + ' · ' + summary +
+      ' · 投入 ' + prize.cost + ' 币';
     receipt.hidden = false;
+    receipt.title = prize.detail;
     updateReels();
     hud();
-    if (!Game.state.story) Sound.play('reward');
-    else if (prize.kind === 'heal') Sound.play('reelHeal');
-    else Sound.play(prize.winningLines.length ? 'reelWin' : 'reelMiss');
+    if (!stayInBag && !count) experienceFeedback();
+    if (!get('field-machine').hidden) {
+      get('field-machine').querySelector('span').textContent = summary;
+      pocketTimer = setTimeout(() => { get('field-machine').hidden = true; }, 1600);
+    }
   }
   function draw() {
     if (spinning) return;
@@ -653,36 +649,39 @@
   }
   function animateSpin(result, inBag) {
     cancelAnimationFrame(spinAnimation);
-    if (!Game.state.story) {
-      const pool = Game.prizePool();
-      reelFaces = [...pool.newWeapons, ...pool.upgrades, ...pool.boosts, result.icon];
-    } else spinStartStops = prize?.stopIndexes || spinStartStops;
+    clearTimeout(pocketTimer);
+    reelStrips = StoryUI.makeStrips(prize?.sevens === result.sevens ? prize.board : StoryUI.idleBoard, result.board, Game.state.spins);
     prize = result;
     spinning = true;
     spinInBag = inBag;
+    spinElapsed = 0;
     get('story-effect').hidden = true;
-    symbols = [result.icon, result.icon, result.icon];
+    get('field-machine').hidden = inBag || !compactLayout.matches;
     if (inBag) show('bag');
-    else updateReels(0.001);
-    let previous, t = 0, stopped = 0, lastFace = 0;
+    else updateReels();
+    let previous, stopped = 0, lastFace = 0, lit = 0;
     const spinStart = Game.state.time;
     function roll(now) {
       if (!spinning || prize !== result) return;
-      // Combat reels follow the simulation, including hit stops and the pause menu.
-      // The optional inventory lever animates while its simulation is paused.
-      t = inBag ? t + Math.min((now - (previous ?? now)) / 1000, 0.10) : Game.state.time - spinStart;
+      const elapsed = inBag ? spinElapsed + Math.min((now - (previous ?? now)) / 1000, .10) : Game.state.time - spinStart;
       previous = now;
-      if (t < Game.spinDuration) {
-        const settled = reelStops.filter((end) => t >= end).length;
-        const face = updateReels(Math.max(t, 0.001)) ?? Math.floor(t * 21);
-        if (settled > stopped) Sound.play('reelStop', (stopped - 1) * 0.36, reelStopPitch[stopped]);
-        else if (settled < reelStops.length && face !== lastFace) Sound.play('reelTick', 0, 1 - settled * 0.10);
-        stopped = settled;
-        lastFace = face;
+      if (elapsed === spinElapsed) {
         spinAnimation = requestAnimationFrame(roll);
-      } else {
-        settleDraw(inBag && dialog.open && dialogType === 'bag');
+        return;
       }
+      spinElapsed = elapsed;
+      const settled = reelStops.filter(end => spinElapsed >= end).length;
+      const face = updateReels();
+      for (let i = stopped; i < settled; i++) Sound.play('reelStop', (i - 1) * .36, reelStopPitch[i]);
+      if (settled === stopped && settled < 3 && face !== lastFace) Sound.play('reelTick', 0, 1 - settled * .10);
+      if (stopped < 3 && settled === 3 && !result.winningLines.length) Sound.play('reelMiss');
+      const visible = StoryUI.litCount(result, spinElapsed);
+      for (let n = lit + 1; n <= visible; n++) Sound.reelBeat(n, result.winningLines.length);
+      stopped = settled;
+      lastFace = face;
+      lit = visible;
+      if (spinElapsed < result.duration) spinAnimation = requestAnimationFrame(roll);
+      else settleDraw(inBag && dialog.open && dialogType === 'bag');
     }
     spinAnimation = requestAnimationFrame(roll);
   }
@@ -701,7 +700,6 @@
     cancelAnimationFrame(spinAnimation);
     spinning = false;
     prize = null;
-    symbols = ['cherry', 'seven', 'star'];
     if (dialog.open) dialog.close();
     dialogType = '';
     switchScreen('game');
@@ -928,9 +926,10 @@
       cancelAnimationFrame(spinAnimation);
       spinning = spinInBag = false;
       prize = null;
-      symbols = ['cherry', 'seven', 'star'];
+      clearTimeout(pocketTimer);
+      get('field-machine').hidden = true;
       previousSevens = -1;
-      spinStartStops = [0, 0, 0];
+      reelStrips = null;
       mapBase = null;
       get('map-art').height = story ? 220 : 150;
       get('map-art').setAttribute('aria-label', '广场地图与角色位置');
@@ -939,11 +938,9 @@
       get('story-effect').hidden = true;
       get('story-action').hidden = true;
       get('story-route').hidden = !story;
-      get('story-case').hidden = !story;
-      if (story) mountMachine(get('story-case'), 'story-board', spinCost(Game.state));
+      mountMachine(get('story-case'), 'story-board', spinCost(Game.state));
       get('wallet-label').textContent = story ? '持有硬币' : '投币进度';
       get('lamps').hidden = story;
-      document.querySelector('.reel-frame').hidden = story;
       document.querySelector('.next-ride').hidden = story;
       updateReels();
       const stage = ParkStages[Game.state.stageId];

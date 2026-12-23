@@ -25,7 +25,7 @@ export async function verifyDirectSpin(page, firstCost, secondCost) {
   await page.keyboard.up('b');
   await page.keyboard.down('b'); // A new press while the reels are still moving.
   assert.deepEqual(await snapshot(), [initialSpins + 1, secondCost, 'playing', false]);
-  await page.evaluate(() => advance(20));
+  await page.evaluate(() => advance(38));
   await page.keyboard.up('ArrowRight');
   await page.keyboard.down('b'); // Still held after the reels stop.
   await page.keyboard.up('b');
@@ -34,7 +34,7 @@ export async function verifyDirectSpin(page, firstCost, secondCost) {
   assert.ok(await page.evaluate(() => Game.state.player.x) > start.x + 5, 'Spin interrupted movement');
   await page.keyboard.press('b');
   assert.deepEqual(await snapshot(), [initialSpins + 2, 0, 'playing', false], 'Fresh press did not buy exactly one spin');
-  await page.evaluate(() => advance(20));
+  await page.evaluate(() => advance(38));
   await page.keyboard.press('b');
   assert.deepEqual(await snapshot(), [initialSpins + 2, 0, 'playing', false], 'Unaffordable spin changed state');
 }

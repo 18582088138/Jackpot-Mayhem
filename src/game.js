@@ -9,7 +9,6 @@ window.Game = (() => {
     testMode = cfg.modes[cfg.active.mode],
     character = cfg.characters[cfg.active.character];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const spinDuration = 0.94;
   const tempHpColors = ['#70e4dc', '#ffcd58', '#c49cfa', '#abdf79'];
   const victoryRules = {
     surviveAndClear: (state) => state.time >= mode.duration && state.bossCount >= mode.bosses.length,
@@ -170,6 +169,7 @@ window.Game = (() => {
         tempHp: 0,
         power: 1,
         haste: 1,
+        attackRange: 0,
         bonus: BossLoot.bonuses(),
         slow: false,
         magnet: character.magnet,
@@ -491,69 +491,15 @@ window.Game = (() => {
     hudDirty = true;
   }
   function prizePool() {
-    if (s.story) return StoryJackpot.pool(s);
-    const equipped = Object.keys(s.weapons);
-    const newWeapons = equipped.length < mode.weaponSlots
-      ? Object.keys(cfg.weapons).filter((id) => !s.weapons[id])
-      : [];
-    const guaranteedWeapon = s.spins === 0 && newWeapons.length > 0;
-    return {
-      newWeapons,
-      upgrades: guaranteedWeapon ? [] : equipped.filter((id) => s.weapons[id] < Progression.maxLevel),
-      boosts: guaranteedWeapon ? [] : ['heart', 'seven', 'coin'],
-    };
-  }
-  function drawTestPrize() {
-    if (s.coins < mode.spinCost) return null;
-    const { newWeapons, upgrades, boosts } = prizePool();
-    s.coins -= mode.spinCost;
-    s.spins++;
-    const p = s.player;
-    let reward;
-    const r = Math.random();
-    if (newWeapons.length && (s.spins === 1 || r < 0.47)) {
-      const id = pick(newWeapons);
-      s.weapons[id] = 1;
-      s.cooldowns[id] = 0.2;
-      reward = { icon: id, name: cfg.weapons[id].name, detail: cfg.weapons[id].description };
-    } else if (upgrades.length && r < 0.7) {
-      const id = pick(upgrades);
-      s.weapons[id]++;
-      const stats = Progression.weapon(id, s.weapons[id]);
-      const before = Progression.weapon(id, s.weapons[id] - 1);
-      reward = {
-        icon: id,
-        fromLevel: before.level,
-        toLevel: stats.level,
-        name: Art.weaponFinish(id,stats.level) + ' Lv.' + stats.level,
-        detail: cfg.weapons[id].name + '进化。伤害 ' + before.damage + ' → ' + stats.damage + '，间隔 ' + before.cooldown + ' → ' + stats.cooldown + ' 秒。',
-      };
-    } else {
-      const id = pick(boosts);
-      if (id === 'heart') {
-        p.maxHp += 20;
-        const overflow = Progression.restoreHealth(p, 50);
-        const detail = overflow ? '回复 ' + Number((50 - overflow).toFixed(1)) + ' 点生命，临时生命 +' +
-          Number(overflow.toFixed(1)) + '。' : '立即恢复 50 点生命。';
-        reward = { icon: id, name: '红心补给', detail: '生命上限 +20，' + detail };
-      } else if (id === 'seven') {
-        p.power += 0.2;
-        reward = { icon: id, name: '幸运火力', detail: '基础攻击倍率 +20 个百分点。' };
-      } else {
-        p.speed += 12;
-        p.magnet += 15;
-        reward = { icon: id, name: '招财发条', detail: '移动速度 +12，拾取半径 +15。' };
-      }
-    }
-    return reward;
+    return StoryJackpot.pool(s);
   }
   // Game.spin() is the keyboard/touch entry. A successful draw emits 'spin'
   // with the reward after publishing lastSpin and spinUntil (simulation seconds).
   function spin() {
     if (s?.phase !== 'playing' || s.time < s.spinUntil) return null;
-    const reward = s.story ? StoryJackpot.draw(s) : drawTestPrize();
+    const reward = StoryJackpot.draw(s);
     if (!reward) return null;
-    s.spinUntil = s.time + spinDuration;
+    s.spinUntil = s.time + reward.duration;
     s.lastSpin = reward;
     Sound.play('spin');
     notify('spin', reward);
@@ -564,7 +510,7 @@ window.Game = (() => {
   // Legacy bag simulations can settle successive purchases with the clock paused.
   function drawPrize() {
     if (s?.phase !== 'paused' || s.pauseKind !== 'bag' || s.time < s.spinUntil) return null;
-    const reward = s.story ? StoryJackpot.draw(s) : drawTestPrize();
+    const reward = StoryJackpot.draw(s);
     if (reward) {
       Sound.play('spin');
       if (reward.levelsGained) announceLevelUp();
@@ -617,7 +563,7 @@ window.Game = (() => {
       a = Math.atan2(e.y - p.y, e.x - p.x) + offset,
       lob = stats.style === 'blast',
       speed = stats.speed,
-      flight = lob ? Math.min(0.92, dist(p, e) / speed) : 1.65;
+      flight = lob ? Math.min(0.92 + p.attackRange / speed, dist(p, e) / speed) : 1.65 + p.attackRange / speed;
     s.shots.push({
       id,
       level: stats.level,
@@ -626,7 +572,7 @@ window.Game = (() => {
       vx: Math.cos(a) * speed,
       vy: Math.sin(a) * speed,
       lob,
-      turnAt: stats.style === 'return' ? stats.reach / speed : 0,
+      turnAt: stats.style === 'return' ? (stats.reach + p.attackRange) / speed : 0,
       returning: false,
       hitRadius: stats.hitRadius ?? 8,
       flight,
@@ -656,7 +602,7 @@ window.Game = (() => {
     for (const [id, level] of Object.entries(s.weapons)) {
       const stats = Progression.weapon(id, level);
       if (stats.style !== 'orbit') continue;
-      const { count, radius } = stats;
+      const count = stats.count, radius = stats.radius + p.attackRange;
       for (let i = 0; i < count; i++) {
         const angle = s.time * stats.rate + (i * Math.PI * 2) / count;
         orbits.push({
@@ -681,7 +627,7 @@ window.Game = (() => {
     let origin = s.player;
     const hits = stats.targets;
     for (let i = 0; target && i < hits; i++) {
-      if (i && dist(origin, target) > stats.jump) break;
+      if (i && dist(origin, target) > stats.jump + s.player.attackRange) break;
       visited.add(target.id);
       s.fx.push({ kind: 'arc', x: origin.x, y: origin.y - 20, toX: target.x,
         toY: target.y - 20, life: 0.24, color, level: stats.level, hop: i });
@@ -707,7 +653,7 @@ window.Game = (() => {
       }
       const stats = Progression.weapon(id, l);
       const target = nearest(p.x, p.y);
-      if (!target || dist(target, p) > stats.range) continue;
+      if (!target || dist(target, p) > stats.range + p.attackRange) continue;
       const aim = Math.atan2(target.y - p.y, target.x - p.x);
       if (remaining > 0) {
         s.fx.push({ kind: 'windup', weapon: id, level: l, angle: aim, life: remaining });
@@ -723,7 +669,7 @@ window.Game = (() => {
         s.fx.push({ kind: 'cast', weapon: id, level: l, slot, facing: slot % 2 ? -p.face : p.face, life: 0.42 });
       }
       if (def.style === 'nova') {
-        impact(p.x, p.y - 14, stats.radius + p.bonus.area, stats.damage * p.power, def.color ?? '#edc15d', l, 'nova');
+        impact(p.x, p.y - 14, stats.radius + p.bonus.area + p.attackRange, stats.damage * p.power, def.color ?? '#edc15d', l, 'nova');
       } else if (def.style === 'chain') {
         chain(stats, def.color, target);
       } else {
@@ -777,7 +723,7 @@ window.Game = (() => {
       b.rot += dt * 8;
       if (b.lob) {
         if (b.life <= 0) {
-          const radius = Progression.weapon(b.id, b.level).radius + p.bonus.area;
+          const radius = Progression.weapon(b.id, b.level).radius + p.bonus.area + p.attackRange;
           impact(b.x, b.y, radius, b.power, def.color ?? '#e8a56c', b.level);
         }
         continue;
@@ -1315,7 +1261,6 @@ window.Game = (() => {
     dash,
     prizePool,
     spin,
-    spinDuration,
     drawPrize,
     storyAction: () => !!s?.story && StoryRun.action(s, storyHooks),
     storyPrompt: () => s?.story ? StoryRun.prompt(s) : '',

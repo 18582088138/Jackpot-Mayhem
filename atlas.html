@@ -41,7 +41,7 @@
             <h2>出口还亮着「1」。</h2>
             <p>闭园铃已经响了。角子小子从广播亭接住半张职工票，上面写着「安可，报幕员」。从乐园开张那天起，就没人替他打过离园孔。</p>
             <p>这趟夜班巡游全程三十分钟。五位馆主各守一只出奖匣，击败他们，会掉出宝箱或红珐琅「幸运 7」。收下字片的瞬间，馆主便换上第二形态，一路追出馆门。躲进下一馆时，别忘了回头看看谁守在门外。</p>
-            <p>领队机台的上排原本就亮着。前两枚字片依次提起中排和下排的卷帘。第三枚接通两条斜线时，广场上的头奖摇杆也会弹起。今晚，角子小子打算亲口念一次报幕员的名字。</p>
+            <p>领队机台的上排原本就亮着。前两枚字片依次提起下排和中排的卷帘。第三枚接通两条斜线时，广场上的头奖摇杆也会弹起。今晚，角子小子打算亲口念一次报幕员的名字。</p>
             <details>
               <summary>机台内盖 · 三排卷帘</summary>
               <p>战斗中按 B 即可摇奖。第一次花 1 币，以后每摇一次费用加 1。切换字片数量，可以用同一个停盘比较四档中奖线。</p>
@@ -53,7 +53,7 @@
               </label>
               <canvas id="story-reels" width="510" height="300" role="img" aria-label="上排已开启的三轴角子机"></canvas>
               <p id="story-pay-result" aria-live="polite">开局上排就能判奖。</p>
-              <p>在已接通的线上连出三个相同图案即可得奖。三颗红心治疗 30 点，溢出治疗存入可叠层的临时血条。扑克牌给武器，铃铛给本局增益。多线同时命中只发一份奖。所有有效线都没连中时，获得 1 点角色经验。</p>
+              <p>同一条线上，三个相同武器图标派发对应武器，三个相同增益图标提升对应属性，三颗红心治疗 30 点。溢出治疗存入临时血条。多条线中奖就逐线叠加，整盘全空才获得「本次费用 × 已开线数」点经验。</p>
             </details>
             <details>
               <summary>夜班名册 · 五种怪客</summary>
@@ -146,6 +146,7 @@
     <script src="src/scenery.js"></script>
     <script src="src/boss-art.js"></script>
     <script src="src/boss-loot.js"></script>
+    <script src="src/slot-odds.js"></script>
     <script src="src/atlas-records.js"></script>
     <script src="src/atlas-art.js"></script>
     <script src="src/story-jackpot.js"></script>

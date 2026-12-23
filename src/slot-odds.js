@@ -3,8 +3,11 @@ window.SlotOdds = (() => {
   const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 4, 8], [6, 4, 2]];
   const openingOrder = [0, 2, 1, 3, 4];
   const buffs = {
-    haste: { name: '攻速加成' }, range: { name: '攻击范围加成' }, speed: { name: '移速加成' },
-    power: { name: '攻击加成' }, armor: { name: '防御加成' },
+    haste: { name: '攻速加成', detail: '攻速倍率 +10 个百分点' },
+    range: { name: '攻击范围加成', detail: '武器攻击范围 +12' },
+    speed: { name: '移速加成', detail: '移动速度 +12' },
+    power: { name: '攻击加成', detail: '基础攻击倍率 +20 个百分点' },
+    armor: { name: '防御加成', detail: '每次受伤减免 +1' },
   };
   const weaponIds = Object.keys(Catalog.weapons);
   const buffIds = Object.keys(buffs);

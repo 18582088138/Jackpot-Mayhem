@@ -1,102 +1,166 @@
 'use strict';
 window.StoryUI = (() => {
-  const names = { heart: '红心', cards: '扑克牌', bell: '铃铛' };
-  const payNames = ['上横栏', '中横栏', '下横栏', '下降斜线', '上升斜线'];
-  const payColors = ['#9e3839', '#276b59', '#805792', '#a5542f', '#367894'];
-  const stopTimes = [0.58, 0.71, 0.84];
-  const cellX = i => 47 + i % 3 * 81;
-  const cellY = i => 29 + Math.floor(i / 3) * 46;
-  function lineSummary(sevens, result) {
-    const rows = result?.openRows ?? StoryJackpot.visibleRows(sevens);
-    if (!result) return '已开 ' + rows + ' 栏' + (StoryJackpot.enabledLines(sevens).includes(3) ? ' · 两条斜线生效' : '');
-    return result.winningLines.length
-      ? '中奖 · ' + result.winningLines.map(i => payNames[i]).join('、') : '未连线 · 经验 +1';
+  const payNames = ['上横线', '中横线', '下横线', '下降斜线', '上升斜线'];
+  const payColors = ['#ad493c', '#387964', '#795192', '#ad6c30', '#357993'];
+  const stopTimes = [0.52, 0.70, 0.88];
+  const beat = 0.15;
+  const cellX = cell => 47 + cell % 3 * 81;
+  const cellY = cell => 29 + Math.floor(cell / 3) * 46;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ranks = ['经验补偿', '一线中奖', '双线连中', '三线连中', '四线连中', '五线头奖'];
+  const idleBoard = ['cards', 'heart', 'buff:haste', 'buff:power', 'orbit', 'heart', 'heart', 'buff:armor', 'cards'];
+
+  const buffBadges = {
+    haste: ['#eab750', 'M3 -13L-9 2H-1L-4 13 11 -4H3Z'],
+    range: ['#70a9ae', 'M-12 -3H-5V-6L-12 0 -5 6V3H5V6L12 0 5 -6V-3Z'],
+    speed: ['#8fbd85', 'M-12 -4H-3L1 -12 11 -7 7 1 13 4 11 9H-12V5L-5 2H-12Z'],
+    power: ['#e37d65', 'M-10 7L3 -8 12 -12 9 -3 -5 10 -3 12 -6 15 -13 8 -10 5Z'],
+    armor: ['#a196c6', 'M0 -12Q6 -8 11 -8L9 2Q7 8 0 13Q-8 7 -10 1L-11 -8Q-5 -8 0 -12Z'],
+  };
+  for (const [id, [color, glyph]] of Object.entries(buffBadges)) {
+    Art.symbols['buff:' + id] = c => {
+      Art.path(c, 'M-14 -20H14L21 -13V12L13 20H-13L-21 12V-13Z', color, Art.ink, 2.4);
+      Art.box(c, -17, -16, 34, 32, 6, null, '#fff0c0', 1.2);
+      Art.path(c, glyph, '#fff1c8', '#453b43', 1.5);
+    };
   }
-  function drawBoard(canvas, sevens, result, progress = 1, startStops = [0, 0, 0]) {
-    const openRows = result?.openRows ?? StoryJackpot.visibleRows(sevens);
+
+  function symbolName(id) {
+    if (id === 'heart') return '红心';
+    if (id.startsWith('buff:')) return SlotOdds.buffs[id.slice(5)].name;
+    return Catalog.weapons[id]?.name ?? id;
+  }
+  function lineSummary(sevens, result) {
+    const active = result?.activeLines ?? SlotOdds.enabledLines(sevens);
+    if (!result) return active.map(id => payNames[id]).join('、') + '开放';
+    return result.winningLines.length ? result.winningLines.map(id => payNames[id]).join('、') + '中奖' :
+      '全空 · 经验 +' + result.xp;
+  }
+  // The outgoing window, intervening faces and three final cells belong to the same
+  // strip, so the pictured reward actually travels into view under braking.
+  function makeStrips(previous, board, spin) {
+    const faces = [...board, ...idleBoard];
+    return Array.from({ length: 3 }, (_, col) => {
+      const column = cells => [cells[col], cells[col + 3], cells[col + 6]];
+      const filler = Array.from({ length: 6 + col * 2 }, (_, i) => faces[(spin + i * 7 + col * 5) % faces.length]);
+      return [faces[col], ...column(previous), ...filler, ...column(board), faces[col + 3]];
+    });
+  }
+  function travel(t) {
+    // Integrate a linear acceleration ramp, a cruising speed and a braking ramp.
+    const ramp = 0.16, brake = 0.50;
+    const distance = 1 - ramp / 2 - (1 - brake) / 2;
+    if (t < ramp) return t * t / (2 * ramp * distance);
+    if (t <= brake) return (t - ramp / 2) / distance;
+    return 1 - (1 - t) ** 2 / (2 * (1 - brake) * distance);
+  }
+  function litCount(result, elapsed) {
+    if (!result || elapsed < stopTimes[2]) return 0;
+    return Math.min(result.winningLines.length, 1 + Math.floor((elapsed - stopTimes[2] + 0.00001) / beat));
+  }
+  function confetti(c, age) {
+    if (!Number.isFinite(age) || age < 0 || age > .55 || reducedMotion.matches) return;
+    const colors = ['#ffde78', '#ff8c71', '#b0ece2', '#f3acd1'];
+    c.save();
+    c.globalAlpha = Math.min(1, (.55 - age) * 6);
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 ? -1 : 1;
+      const x = (side > 0 ? 6 : 248) + side * (50 + i % 7 * 28) * age;
+      const y = 84 - age * (180 + i % 11 * 19) + 470 * age * age;
+      c.save();
+      c.translate(x, y);
+      c.rotate(i + age * (6 + i % 5));
+      c.fillStyle = colors[i % 4];
+      c.fillRect(-2, -1, 3 + i % 4, 2.5);
+      c.restore();
+    }
+    c.restore();
+  }
+  function drawBoard(canvas, sevens, result, elapsed = Infinity, strips) {
+    const board = result?.board ?? idleBoard;
+    const active = result?.activeLines ?? SlotOdds.enabledLines(sevens);
+    const rows = [0,1,2].filter(id => active.includes(id));
+    const lit = litCount(result, elapsed);
+    const shown = result?.winningLines.slice(0, lit) ?? [];
+    const settled = !Number.isFinite(elapsed);
     const c = canvas.getContext('2d');
-    const stops = result?.stopIndexes ?? startStops;
-    const settled = progress >= 1;
-    const board = [];
-    let teeth = 0;
     c.save();
     c.scale(canvas.width / 255, canvas.height / 150);
-    Art.box(c, 1, 1, 253, 148, 8, openRows ? '#5b4841' : '#55575b', '#2a292c', 2);
-    const ivory = c.createLinearGradient(0, 0, 0, 150);
-    ivory.addColorStop(0, '#bda98e');
-    ivory.addColorStop(0.25, '#f8e8bc');
-    ivory.addColorStop(0.55, '#fff1cb');
-    ivory.addColorStop(1, '#b39c81');
+    Art.box(c, 1, 1, 253, 148, 8, '#5b4841', '#2a292c', 2);
+    const ivory = c.createLinearGradient(0, 6, 0, 144);
+    ivory.addColorStop(0, '#c9af89');
+    ivory.addColorStop(.23, '#fae9c4');
+    ivory.addColorStop(.48, '#fff4d9');
+    ivory.addColorStop(.79, '#f2dbad');
+    ivory.addColorStop(1, '#bca180');
+    let teeth = 0;
     for (let col = 0; col < 3; col++) {
-      const strip = StoryJackpot.strips[col], length = strip.length;
-      const x = cellX(col), top = 7;
-      const t = Math.min(1, progress / stopTimes[col]);
-      const distance = length + (stops[col] - startStops[col] + length) % length;
-      const travel = distance * (1 - (1 - t) ** 2);
-      teeth += Math.floor(travel);
-      const position = t === 1 ? stops[col] : startStops[col] + travel;
+      const x = cellX(col), strip = strips?.[col];
+      const t = Math.min(1, elapsed / stopTimes[col]);
+      const landing = elapsed - stopTimes[col];
+      const bounce = landing >= 0 && landing < .095 && !reducedMotion.matches ?
+        .095 * Math.sin(Math.PI * landing / .095) * (1 - landing / .095) : 0;
+      const distance = strip ? strip.length - 5 : 0;
+      const position = 1 + distance * travel(t) + bounce;
       const step = Math.floor(position), fraction = position - step;
-      Art.box(c, x - 37, top, 74, 136, 5, '#5e6262', '#24282b', 2);
-      if (openRows) {
-        c.save();
-        c.beginPath();
-        c.roundRect(x - 35, top + 1, 70, openRows * 46 - 4, 3);
-        c.clip();
-        c.fillStyle = ivory;
-        c.fillRect(x - 35, top, 70, 138);
-        for (let row = 0; row <= openRows; row++) {
-          const cell = col + row * 3;
-          const symbol = t === 1 && row < openRows && result?.board[cell]
-            ? result.board[cell] : strip[(step + row) % length];
-          Art.symbol(c, symbol, x, 29 + (row - fraction) * 46, 0.67);
-          if (row < openRows) board[cell] = symbol;
-        }
-        const height = openRows * 46 - 4;
-        const gloss = c.createLinearGradient(0, top, 0, top + height);
-        gloss.addColorStop(0, '#3c2d3470');
-        gloss.addColorStop(.15, '#ffffff00');
-        gloss.addColorStop(.32, '#fff9df36');
-        gloss.addColorStop(.48, '#ffffff00');
-        gloss.addColorStop(.84, '#ffffff00');
-        gloss.addColorStop(1, '#3c2d3469');
-        c.fillStyle = gloss;
-        c.fillRect(x - 35, top, 70, height + 1);
-        Art.line(c, 'M' + (x - 33) + ' ' + (top + 3) + 'v' + (height - 6), '#fff5c765', 1);
-        c.restore();
+      teeth += Math.floor(distance * travel(t));
+      Art.box(c, x - 37, 6, 74, 138, 5, '#413c3b', '#28292b', 2);
+      c.save();
+      c.beginPath();
+      for (const row of rows) c.roundRect(x - 35, 7 + row * 46, 70, 43, 3);
+      c.clip();
+      c.fillStyle = ivory;
+      c.fillRect(x - 35, 7, 70, 137);
+      for (let row = 0; row <= 3; row++) {
+        const cell = col + row * 3;
+        const id = strip ? strip[step + row] : board[cell];
+        if (!id) continue;
+        const y = 29 + (row - fraction) * 46;
+        const hitIndex = shown.findLastIndex(lineId => SlotOdds.lines[lineId].includes(cell));
+        const age = elapsed - (stopTimes[2] + hitIndex * beat);
+        const pulse = hitIndex >= 0 && age >= 0 && age < .19 && !reducedMotion.matches ?
+          Math.sin(Math.PI * age / .19) : 0;
+        if (hitIndex >= 0) Art.box(c, x - 29, y - 18, 58, 36, 5, '#ffcc654f', payColors[shown[hitIndex]], 1.55);
+        const scale = .78 + .13 * pulse;
+        Art.local(c, x, y - pulse * 2, scale, 0, () => {
+          c.drawImage(Art.symbolTile(id), -40, -40, 80, 80);
+        });
       }
-      for (let row = openRows; row < 3; row++) {
+      c.restore();
+      for (let row = 0; row < 3; row++) {
+        if (rows.includes(row)) continue;
         const y = cellY(row * 3);
         Art.box(c, x - 35, y - 20, 70, 40, 3, '#626565', '#434749', 1.5);
         for (let dy = -13; dy <= 12; dy += 6) Art.line(c, 'M' + (x - 31) + ' ' + (y + dy) + 'h62', '#484b4e', 1);
       }
     }
-    for (let i = 1; i < openRows; i++) Art.line(c, 'M9 ' + (6 + 46 * i) + 'h237', '#745c4a70', 1);
     for (const x of [87.5, 168.5]) {
       const rail = c.createLinearGradient(x - 3, 0, x + 3, 0);
-      rail.addColorStop(0, openRows ? '#6b503b' : '#454647');
-      rail.addColorStop(.35, openRows ? '#ffe8ae' : '#cdcdcc');
-      rail.addColorStop(.62, openRows ? '#c7a16d' : '#929392');
-      rail.addColorStop(1, openRows ? '#71543e' : '#505151');
-      Art.box(c, x - 3, 5, 6, 140, 2, rail, openRows ? '#563b35' : '#383939', .8);
-      for (const y of [9, 141]) {
-        Art.oval(c, x, y, 1.8, 1.8, openRows ? '#f0c786' : '#acacad', '#484747', .7);
-        Art.line(c, 'M' + (x - 1) + ' ' + (y + .5) + 'l2 -1', '#63605c', .65);
+      rail.addColorStop(0, '#6b503b');
+      rail.addColorStop(.35, '#ffe8ae');
+      rail.addColorStop(.62, '#c7a16d');
+      rail.addColorStop(1, '#71543e');
+      Art.box(c, x - 3, 5, 6, 140, 2, rail, '#563b35', .8);
+      for (const y of [9, 141]) Art.oval(c, x, y, 1.8, 1.8, '#f0c786', '#484747', .7);
+    }
+    // Connect the gaps between the three medallions, keeping the faces legible.
+    for (const id of shown) {
+      const cells = SlotOdds.lines[id];
+      for (let i = 0; i < 2; i++) {
+        const a = cells[i], b = cells[i + 1], dx = cellX(b) - cellX(a), dy = cellY(b) - cellY(a);
+        const segment = 'M' + (cellX(a) + .30 * dx) + ' ' + (cellY(a) + .30 * dy) +
+          'l' + (.4 * dx) + ' ' + (.4 * dy);
+        Art.line(c, segment, '#fff4d3', 4.5);
+        Art.line(c, segment, payColors[id], 2.3);
       }
     }
-    for (const lineId of settled && result ? result.winningLines : []) {
-      const cells = StoryJackpot.lines[lineId];
-      const first = cells[0], last = cells[2];
-      const d = 'M' + cellX(first) + ' ' + cellY(first) + 'L' + cellX(last) + ' ' + cellY(last);
-      Art.line(c, d, '#fff4d3', 4);
-      Art.line(c, d, payColors[lineId], 2.3);
-      for (const cell of cells)
-        Art.box(c, cellX(cell) - 29, cellY(cell) - 17, 58, 34, 4, null, payColors[lineId], 1.6);
-    }
+    if (lit === 5) confetti(c, elapsed - stopTimes[2] - 4 * beat);
     c.restore();
+    canvas.dataset.stopped = stopTimes.filter(t => elapsed >= t).length;
+    canvas.dataset.litLines = lit;
     if (settled) {
-      const rows = Array.from({ length: openRows }, (_, r) => board.slice(r * 3, r * 3 + 3).map(id => names[id]).join('、'));
-      const status = lineSummary(result?.sevens ?? sevens, result);
-      canvas.setAttribute('aria-label', ['三轴摇奖机', ...rows, status].join('。'));
+      const symbols = rows.map(row => payNames[row] + '：' + board.slice(row * 3, row * 3 + 3).map(symbolName).join('、'));
+      canvas.setAttribute('aria-label', ['三轴摇奖机', ...symbols, lineSummary(sevens, result)].join('。'));
     }
     return teeth;
   }
@@ -174,5 +238,5 @@ window.StoryUI = (() => {
       map.setAttribute('aria-label', where + '路线图，红点为当前位置。' + objective);
     }
   }
-  return { drawBoard, lineSummary, navigation, stopTimes, payNames };
+  return { drawBoard, lineSummary, navigation, stopTimes, beat, payNames, ranks, litCount, makeStrips, idleBoard };
 })();

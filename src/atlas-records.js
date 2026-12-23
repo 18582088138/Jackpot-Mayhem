@@ -169,23 +169,22 @@ window.Archive = (() => {
       relation: '掉落来源',
     });
   }
-  [
-    ['heart', '红心补给', 'HEART REFILL', '正式巡游中治疗 30 点。三分钟测试局中生命上限提高 20，并立即治疗 50 点。溢出的治疗覆盖成彩色临时血条，可以叠层，受伤先扣临时生命。'],
-    ['seven', '幸运火力', 'LUCKY SEVEN', '本局的基础攻击倍率增加 20 个百分点。'],
-    ['coinBoost', '招财发条', 'COIN MAGNET', '移动速度增加 12，硬币吸附半径增加 15。'],
-  ].forEach(([id, name, en, description], i) =>
-    add('item', id, bossIds.length + 2 + i, {
-      name,
-      english: en,
-      description,
-      kind: '摇奖奖励',
-      art: id === 'coinBoost' ? 'coin' : id,
-      stats: [
-        ['来源', '口袋摇奖机'],
-        ['生效范围', '当前游园'],
-      ],
-    }),
-  );
+  add('item', 'heart', bossIds.length + 2, {
+    name: '红心补给', english: 'HEART REFILL', art: 'heart', kind: '摇奖奖励',
+    description: '正式巡游中治疗 30 点。三分钟测试局中生命上限提高 20，并立即治疗 50 点。溢出的治疗覆盖成彩色临时血条，可以叠层，受伤先扣临时生命。',
+    stats: [['来源', '口袋摇奖机'], ['命中条件', '同线三颗红心']],
+  });
+  function addSlotBuff(buff, id, offset, english) {
+    const info = SlotOdds.buffs[buff];
+    add('item', id, bossIds.length + offset, {
+      name: info.name, english, kind: '摇奖增益', art: 'buff:' + buff,
+      description: '每中一条线，' + info.detail + '。多条中奖线的效果可以叠加。',
+      stats: [['来源', '口袋摇奖机'], ['命中条件', '同线三个相同增益图标'], ['生效范围', '当前游园']],
+    });
+  }
+  // Keep the original attack and movement entry links and accession numbers.
+  addSlotBuff('power', 'seven', 3, 'ATTACK POWER');
+  addSlotBuff('speed', 'coinBoost', 4, 'MOVEMENT SPEED');
   const fieldNotes = {
     lensCap: '镜头盖成列滚来，短时间内只认准一个方向。等它对准你再换道。',
     filmWorm: '尺蠖一伸一缩地追人，近身时会把胶片绷成直线。',
@@ -224,7 +223,7 @@ window.Archive = (() => {
   });
   add('item', 'luckyToken', bossIds.length + 5, {
     name: '幸运 7 字片', english: 'ENAMEL SEVEN', kind: '巡游任务道具', art: 'storySeven',
-    description: '领队机台自带上横线。前两枚红珐琅字片依次开启中、下横线，第三枚接通两条对角线。拾起字片也会唤醒对应馆主的护送发条。',
+    description: '领队机台自带上横线。前两枚红珐琅字片依次开启下、中横线，第三枚接通两条对角线。拾起字片也会唤醒对应馆主的护送发条。',
     stats: [['每局可得', '3 枚'], ['来源', '五馆馆主出奖匣']], related: 'boss-encore', relation: '头奖谢幕',
   });
   add('item', 'lockerChest', bossIds.length + 6, {
@@ -232,6 +231,9 @@ window.Archive = (() => {
     description: '出奖匣吐出提货签，升降机便送来一只木箱。开箱可领取该馆的专属纪念品和五枚普通硬币。',
     stats: [['每局可得', '2 只'], ['护送发条', '不启动']],
   });
+  addSlotBuff('haste', 'hasteBoost', 7, 'ATTACK SPEED');
+  addSlotBuff('range', 'rangeBoost', 8, 'ATTACK RANGE');
+  addSlotBuff('armor', 'armorBoost', 9, 'DEFENSE');
   const props = {
     wheel: ['嘉年华摩天轮', 'FERRIS WHEEL', '沿轮缘排列的小吊舱跟随轮轴转动。', true],
     tent: ['红顶马戏篷', 'BIG TOP', '红白篷布和门楣上的灯泡标出马戏团的入口。', true],

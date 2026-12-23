@@ -7,24 +7,22 @@ export async function verifyWeapons(page) {
     for (const [id, w] of newWeapons) {
       const s = Game.reset(),
         p = s.player;
-      const pool = Object.keys(Catalog.weapons).filter((k) => !s.weapons[k]);
-      const random = Math.random;
+      SlotOdds.save('test', SlotOdds.defaults());
       Game.pause('bag');
       const previews = [...document.querySelectorAll('.prize-pool [data-prize]')].map(
         (el) => el.dataset.prize,
       );
-      if (previews.length !== pool.length || !previews.includes(id) || previews.includes('cards'))
+      if (previews.length !== Object.keys(Catalog.weapons).length || !previews.includes(id) || !previews.includes('cards'))
         throw Error('First-spin preview failed for ' + id);
       Game.resume();
       Game.begin();
       s.coins = Game.mode.spinCost;
-      try {
-        Math.random = () => (pool.indexOf(id) + 0.5) / pool.length;
-        if (Game.spin()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
-          throw Error('Prize pool failed for ' + id);
-      } finally {
-        Math.random = random;
-      }
+      const config = SlotOdds.defaults();
+      config.rates = { weapon: 100, buff: 0, heal: 0, miss: 0 };
+      for (const key of Object.keys(config.weapons)) config.weapons[key] = Number(key === id);
+      SlotOdds.save('test', config);
+      if (Game.spin()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
+        throw Error('Prize pool failed for ' + id);
       const tile = document.createElement('canvas');
       tile.width = tile.height = 64;
       Art.symbol(tile.getContext('2d'), id, 32, 32);
@@ -48,6 +46,7 @@ export async function verifyWeapons(page) {
       if (['chain', 'nova'].includes(w.style) && !s.fx.some((fx) => fx.kind === 'cast' && fx.weapon === id))
         throw Error('Missing cast illustration for ' + id);
     }
+    SlotOdds.save('test', SlotOdds.defaults());
     const s = Game.reset();
     s.spins = 4;
     s.weapons = { cards: 6, crescent: 3, chime: 1, drum: 6 };
@@ -57,7 +56,7 @@ export async function verifyWeapons(page) {
       throw Error('Full backpack preview must show only available upgrades');
     s.weapons.crescent = s.weapons.chime = 6;
     const finalPool = Game.prizePool();
-    if (finalPool.newWeapons.length || finalPool.upgrades.length || finalPool.boosts.length !== 3)
+    if (finalPool.newWeapons.length || finalPool.upgrades.length || !finalPool.boosts.includes('heart'))
       throw Error('Maxed loadout must draw from stat rewards');
     Game.resume();
     return { weapons: newWeapons.length, distinctIcons: icons.size };
