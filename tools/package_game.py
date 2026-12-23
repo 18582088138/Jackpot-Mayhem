@@ -12,7 +12,7 @@ ENTRY_POINTS = ("index.html", "atlas.html", "slot-lab.html")
 class RuntimeFiles(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.paths = {*ENTRY_POINTS, "bosses.html", "dist/THREE-LICENSE.txt"}  # Keep old Boss bookmarks working.
+        self.paths = {*ENTRY_POINTS, "bosses.html", "dist/THREE-LICENSE.txt", "离线启动说明.txt"}  # Keep old Boss bookmarks working.
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
