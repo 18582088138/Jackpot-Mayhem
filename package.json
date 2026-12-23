@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "build": "esbuild src/graphics.mjs --bundle --minify --format=iife --outfile=dist/graphics.js",
-    "test": "node tools/verify.mjs"
+    "test:odds": "node tools/verify-slot-odds.mjs",
+    "test": "npm run test:odds && node tools/verify.mjs"
   },
   "dependencies": {
     "three": "0.182.0"
