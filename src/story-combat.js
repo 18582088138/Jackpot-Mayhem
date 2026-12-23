@@ -499,13 +499,8 @@ window.StoryCombat = (() => {
   }
 
   function drawActor(c, e, flip) {
-    const { local, box, line, oval, label, ink, cream } = Art;
-    if (e.grade === 'elite') {
-      local(c, e.x + 11 * flip, e.y - 25, 1, -.28 * flip, () => {
-        box(c, -8, -5, 16, 10, 3, '#902f44', cream, 1.4);
-        line(c, 'M-5 2l3-4 3 4m0 0 3-4 2 4', '#ffd267', 1.8);
-      });
-    }
+    const { local, box, oval, label, ink, cream } = Art;
+    if (e.grade === 'elite') Art.eliteBadge(c, e.x, e.y, flip);
     if (e.grade !== 'final') return;
     local(c, e.x, e.y - 103, 1, 0, () => {
       box(c, -36, -9, 72, 18, 5, '#493638', '#f3c577', 1.6);

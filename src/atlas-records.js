@@ -206,7 +206,8 @@ window.Archive = (() => {
   for (const v of Object.values(StoryPark.venues)) {
     for (const m of v.mobs) add('mob', m.skin, ++mobNumber, {
       name: m.name, english: v.name, skin: m.skin, kind: '巡游场馆小怪', storyOnly: true,
-      description: fieldNotes[m.skin], stats: [['出没场馆', v.name], ['入馆地标', v.entrance]],
+      description: fieldNotes[m.skin], stats: [['出没场馆', v.name], ['入馆地标', v.entrance],
+        ['精英领队', '第 ' + (v.mobs.indexOf(m) + 1) + ' 批的领队佩戴夜班袖章，可召集两列怪客']],
       related: 'boss-' + v.boss, relation: '本馆馆主',
     });
     add('boss', v.pursuerSkin, ++bossNumber, {
@@ -234,6 +235,13 @@ window.Archive = (() => {
   addSlotBuff('haste', 'hasteBoost', 7, 'ATTACK SPEED');
   addSlotBuff('range', 'rangeBoost', 8, 'ATTACK RANGE');
   addSlotBuff('armor', 'armorBoost', 9, 'DEFENSE');
+  add('mob', 'chipForeman', ++mobNumber, {
+    name: '叠筹领班', english: 'CHIP FOREMAN', skin: Catalog.enemies.chip.skin, elite: true,
+    kind: '广场精英怪', storyOnly: true,
+    description: '认准筹码手边的红袖章。两下敲击会把附近的筹码排成两列，转向时可以从队列外侧绕过。',
+    stats: [['出没地点', '幸运 7 巡游 · 广场馆门外'], ['首次巡场', '第 25 秒起'], ['带队人数', '最多 6 只']],
+    related: 'mob-chip', relation: '普通怪客',
+  });
   const props = {
     wheel: ['嘉年华摩天轮', 'FERRIS WHEEL', '沿轮缘排列的小吊舱跟随轮轴转动。', true],
     tent: ['红顶马戏篷', 'BIG TOP', '红白篷布和门楣上的灯泡标出马戏团的入口。', true],
@@ -262,6 +270,67 @@ window.Archive = (() => {
         ['地图数量', map.landmarks.filter((p) => p[0] === id).length],
         ['通行', solid ? '需要绕行' : '可穿过'],
       ],
+    });
+  }
+  let sceneNumber = sceneryIds.length;
+  const furnishings = new Map();
+  const sceneryNotes = {
+    cutout: ['合影人像立牌', '游客曾在两排立牌之间站好，等着天台上最后一道闪光。'],
+    dryRack: ['暗房晾片架', '两道细绳悬着刚洗出的底片。从架子两端可以绕到下一排。'],
+    projector: ['放映机', '放映台边还架着老机器，镜头对着馆主身后的大银幕。'],
+    screen: ['露天银幕', '走到银幕前，就是倒片放映师压轴登场的位置。'],
+    hopper: ['卸豆料斗', '货梯把原料送到这里。刚出袋的豆丁会从料斗旁边蹦出来。'],
+    packer: ['纸桶打包台', '一摞摞纸桶从卸豆间排进糖衣车间，留给搬运工一条狭窄的走道。'],
+    kettle: ['焦糖铜锅', '锅沿高过领队的帽檐。绕到铜锅另一侧，可以甩开一整列搬运工。'],
+    pressureGauge: ['锅炉压力表', '这只立式仪表竖在检修台边，糖浆还热着，工人就得留岗。'],
+    stageCase: ['剧团道具箱', '从侧门进场最先碰到的几只箱子，装的是下一场的替身木偶。'],
+    seats: ['观众排椅', '观众走后，椅背仍朝着舞台。绕过每列的端头就能换到相邻过道。'],
+    flyTower: ['吊景绞盘', '两只滑轮吊着下一场的布景。沿吊索望上去，就能认出馆主所在的舞台。'],
+    curtain: ['剧场幕布', '幕布垂在舞台边，给后台留着一线可以穿过的缝。'],
+    jackets: ['救生衣寄存架', '一排救生衣还挂在船坞入口，值夜的水手正沿着栈桥巡岸。'],
+    buoy: ['船坞浮标', '船棚旁固定的浮标标出岸线。船长抛出的攻击浮标会另外亮旗预警。'],
+    lighthouse: ['汽笛灯塔', '从两条弯栈桥都能望见塔顶。沿塔身走上去就是船长的调度平台。'],
+    bank: ['存筹柜', '沿一圈存筹柜走便是盘宫外环，穿过柜间空档可以切进内环。'],
+    bowl: ['落珠碗', '铜珠沿编号格滚向碗底。最大的一只坐落在旋风轮盘的馆主场。'],
+  };
+  const areas = [
+    { id: 'plaza', name: '中央报幕亭', landmark: 'lever', kind: '终战入口',
+      description: '每找回一枚幸运 7，亭上的计数窗就亮一格。三扇窗都亮起后，在亭前按 E 拉杆。',
+      related: 'boss-encore', relation: '最终 Boss' },
+    ...Object.values(StoryPark.venues).map(v => ({
+      id: v.id, name: v.name, landmark: 'portal', kind: '巡游场馆',
+      description: '从「' + v.entrance + '」入馆。清完三批怪客，' + Catalog.enemies[v.boss].name + '在地图「主」处登场。',
+      stats: [['馆内路线', v.zones.map(z => z.name).join(' → ')], ['值班怪客', v.mobs.map(m => m.name).join('、')]],
+      related: 'boss-' + v.boss, relation: '本馆馆主',
+    })),
+    { id: 'finale', name: '中央谢幕台', landmark: 'marquee', kind: '终战场景',
+      description: '中央报幕亭下方的升降舞台。安可在这里演完最后三幕，馆主追兵被检票线挡在台外。',
+      related: 'boss-encore', relation: '最终 Boss' },
+  ];
+  for (const area of areas) {
+    const set = StoryScenery.create(area.id, StoryPark, ...map.spawn);
+    const sample = set.props.find(p => p.type === area.landmark);
+    add('prop', 'area-' + area.id, ++sceneNumber, {
+      name: area.name, english: 'LUCKY SEVEN PARADE', kind: area.kind, description: area.description,
+      storyProp: { type: sample.type, theme: area.id === 'plaza' ? sample.theme : area.id },
+      stats: area.stats || [['所在路线', '幸运 7 巡游']], related: area.related, relation: area.relation,
+    });
+    for (const prop of set.props) {
+      if (['lever', 'marquee', 'portal'].includes(prop.type)) continue;
+      if (!furnishings.has(prop.type)) furnishings.set(prop.type, { theme: prop.theme, areas: new Map() });
+      const counts = furnishings.get(prop.type).areas;
+      counts.set(area, (counts.get(area) || 0) + 1);
+    }
+  }
+  for (const [type, furnishing] of furnishings) {
+    const locations = [...furnishing.areas.keys()];
+    const [name, description] = sceneryNotes[type] || [type, locations[0].name + '的场馆布景。'];
+    add('prop', type, ++sceneNumber, {
+      name, english: locations[0].name, kind: '馆内布景',
+      storyProp: { type, theme: furnishing.theme },
+      description,
+      stats: [...furnishing.areas].map(([area, count]) => [area.name, count, ' 处']),
+      related: 'prop-area-' + locations[0].id, relation: '查看场地',
     });
   }
   return { entries, groups, styles, weaponStats, enemyStats };

@@ -230,6 +230,25 @@ export async function verifyAtlas(browser, port) {
       const cards = page.locator('.entry');
       const count = await page.evaluate(() => Archive.entries.length);
       assert.equal(await cards.count(), count);
+      const missing = await page.evaluate(() => {
+        const keys = new Set(Archive.entries.map(e => e.key));
+        const expected = ['mob-chipForeman'];
+        for (const area of ['plaza', ...Object.keys(StoryPark.venues), 'finale']) {
+          expected.push('prop-area-' + area);
+          const layout = StoryScenery.create(area, StoryPark, ...Catalog.maps.midway.spawn);
+          for (const p of layout.props) {
+            if (!['portal', 'lever', 'marquee'].includes(p.type)) expected.push('prop-' + p.type);
+          }
+        }
+        return expected.filter(key => !keys.has(key));
+      });
+      assert.deepEqual(missing, []);
+      await page.locator('.entry[data-key="prop-area-duck"]').click();
+      assert.match(await page.locator('#record-body').innerText(), /弯栈桥/);
+      await page.locator('.related').click();
+      assert.equal(await page.locator('#record-title').innerText(), '发条鸭船长');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#record').open);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await page.locator('#show-new').click();
       assert.equal(await cards.count(), 30);

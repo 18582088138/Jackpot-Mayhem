@@ -28,12 +28,15 @@ window.ArchiveArt = (() => {
     raw.height = 720;
     const c = raw.getContext('2d', { willReadFrequently: true });
     c.translate(360, e.group === 'prop' ? 555 : 430);
-    if (e.group === 'prop') {
+    if (e.storyProp) {
+      StoryScenery.drawProp(c, { ...e.storyProp, x: 0, y: 0, s: 3 }, { y: Infinity });
+    } else if (e.group === 'prop') {
       c.scale(2.5, 2.5);
       Scenery[e.id](c);
       Art.finishSurface(raw, 2.5);
     } else if (e.skin) {
       Art.actor(c, e.group === 'mob' ? Evolution.skin(e.skin, level) : e.skin, 0, 0, 3.3, 1);
+      if (e.elite) local(c, 0, 0, 3.3, 0, () => Art.eliteBadge(c, 0, 0, 1));
     } else if (e.art === 'token') {
       c.drawImage(frame, -160, -160, 320, 320);
     } else if (e.art === 'storySeven' || e.art === 'chest') {
