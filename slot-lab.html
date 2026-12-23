@@ -24,10 +24,18 @@
         <label for="lab-model">试摇模型</label>
         <select id="lab-model"><option value="full">全武器试摇</option><option value="live">当前实战</option></select>
         <span id="lab-model-info">三个固定图带，每轴等量收录 34 种武器、5 种增益和红心。</span>
-        <a id="lab-tune" href="#lab-full-odds">调分支概率 ↓</a>
+        <a id="lab-tune" href="#lab-full-odds">调保底率 ↓</a>
       </div>
       <div class="workbench">
         <section class="test-bench" aria-label="三轴试机台与摇奖结果">
+          <div id="lab-pity-status" aria-label="保底进度">
+            <div data-pity="weapon"><b>武器保底</b><span></span><strong></strong></div>
+            <div data-pity="buff"><b>增益保底</b><span></span><strong></strong></div>
+            <div data-pity="heal"><b>红心保底</b><span></span><strong></strong></div>
+          </div>
+          <div id="lab-chain" role="status" hidden>
+            <strong id="lab-chain-title"></strong><b id="lab-chain-step"></b><span id="lab-chain-award"></span>
+          </div>
           <div class="stage">
             <div class="loose-change" aria-hidden="true">
               <img src="assets/mint/token-2.png" width="46" height="46" alt="">
@@ -64,6 +72,7 @@
           <div class="controls">
             <label>奖池模式<select id="lab-mode"><option value="story">正式局</option><option value="test">三分钟测试局</option></select></label>
             <label>幸运 7<select id="lab-sevens"><option value="0">0 枚 · 上排</option><option value="1">1 枚 · 加开下排</option><option value="2">2 枚 · 加开中排</option><option value="3">3 枚 · 加开双斜线</option></select></label>
+            <fieldset class="full" id="lab-points"><legend>幸运 7 加点</legend><p>每枚可为一项保底率增加 5 个百分点。</p><div></div></fieldset>
             <label>金币余额<span class="quantity"><input id="lab-wallet" type="number" min="0" max="999999" step="1" required><span>币</span></span></label>
             <label>下次摇奖费用<span class="quantity"><input id="lab-cost" type="number" min="1" max="99999" step="1" required><span>币</span></span></label>
             <p id="lab-wager-status" class="full" role="status" hidden></p>
@@ -86,15 +95,14 @@
       </div>
       <section class="odds" id="lab-full-odds" aria-labelledby="branch-title">
         <div class="section-head">
-          <h2 id="branch-title">分支概率</h2>
-          <button class="text-button" id="lab-branch-default" type="button">恢复 70 / 10 / 10 / 10</button>
+          <h2 id="branch-title">基础保底率</h2>
+          <button class="text-button" id="lab-branch-default" type="button">恢复三项 10%</button>
         </div>
-        <p class="odds-note">每摇先选一个分支。自然停盘时，三轴独立转动，每条线三连概率为 <b>1/1600</b>。定向分支在一条有效线上对齐对应图标，其余线也按盘面发奖。</p>
+        <p class="odds-note">三项保底各自计数。例如武器保底率 10%，最多 10 摇必得武器；提前中武器会重置这一项。保底到期前自然停盘，每条线的三连概率为 <b>1/1600</b>。三项同时到期时，按一次 B 或点一次拉杆即触发「大保底-一键三联」。机台自动开出武器、增益、红心三盘，全程只扣一次金币。</p>
         <div id="lab-branches" class="rate-inputs">
-          <label>自然停盘<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="natural" value="70"><span>%</span></span></label>
-          <label>定向武器<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="weapon" value="10"><span>%</span></span></label>
-          <label>定向增益<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="buff" value="10"><span>%</span></span></label>
-          <label>定向红心<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="heal" value="10"><span>%</span></span></label>
+          <label>武器<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="weapon" value="10"><span>%</span></span></label>
+          <label>增益<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="buff" value="10"><span>%</span></span></label>
+          <label>红心<span class="quantity"><input type="number" required min="0" max="100" step="any" data-branch="heal" value="10"><span>%</span></span></label>
         </div>
         <div class="branch-actions">
           <p id="lab-branch-total" role="status"></p>

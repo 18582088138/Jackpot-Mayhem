@@ -149,6 +149,20 @@ window.Sound = (() => {
       emit('knock', 0.35, 0.78, 0.092);
       jingle(emit, [-5, 0], .075, .19);
     },
+    pitySequence: (emit) => {
+      emit('windup', .38, 1.10);
+      jingle(emit, [-12, -5, 0], .055, .28);
+      emit('kick', .36, .92, .12);
+    },
+    pityStamp: (emit, pitch) => {
+      emit('reelHorn', .22, pitch);
+      emit('mallet', .27, 1.5 * pitch, .07);
+      emit('bass', .32, pitch);
+      if (pitch > 1.15) {
+        emit('stageBell', .27, pitch, .16);
+        emit('openHat', .20, 1, .16);
+      }
+    },
     reelHeal: (emit) => {
       emit('mallet', 0.34, 0.67);
       emit('organ', 0.26, 1.68, 0.105);

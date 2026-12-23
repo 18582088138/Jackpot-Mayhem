@@ -4,70 +4,108 @@ import { installGameClock } from './verify-clock.mjs';
 async function verifyFullPoolLab(page) {
   const lab = id => page.locator('#lab-' + id);
   const branch = name => lab('branches').locator('[data-branch="' + name + '"]');
-  const keys = ['natural', 'buff', 'heal', 'weapon'];
+  const keys = ['weapon', 'buff', 'heal'];
   const values = () => Promise.all(keys.map(key => branch(key).inputValue()));
+  const meter = key => lab('pity-status').locator('[data-pity="' + key + '"]');
+  const point = i => lab('points').locator('[data-point="' + i + '"]');
   assert.equal(await lab('model').inputValue(), 'full');
-  assert.equal(await lab('sevens').inputValue(), '3');
-  assert.deepEqual(await values(), ['70', '10', '10', '10']);
+  assert.equal(await lab('sevens').inputValue(), '0');
+  assert.deepEqual(await values(), ['10', '10', '10']);
   assert.ok(await lab('apply').isHidden());
   const savedBefore = await page.evaluate(() => JSON.stringify(SlotOdds.load('story')));
-  await branch('natural').fill('65');
+  await branch('weapon').fill('101');
   assert.ok(await lab('spin').isDisabled());
-  await lab('natural-only').click();
-  assert.deepEqual(await values(), ['100', '0', '0', '0']);
-  const walletBeforeSample = await lab('wallet').inputValue();
-  await lab('full-simulate').click();
-  await page.waitForFunction(() => Number(document.querySelector('#lab-full-sim-result').dataset.total) === 10000);
-  const tally = await lab('full-sim-result').evaluate(el => ({ ...el.dataset }));
-  assert.equal(Number(tally.natural), 10000);
-  assert.equal(Number(tally.targeted), 0);
-  assert.equal(Number(tally.naturalWins), Number(tally.winningSpins));
-  assert.equal(Number(tally.naturalCheckedLines), 50000);
-  assert.ok(Number(tally.naturalWinningLines) >= Number(tally.naturalWins));
-  assert.match(await lab('full-sim-result').innerText(), /自然单线命中/);
-  assert.ok(Number(tally.naturalWins) < 120);
-  assert.equal(await lab('wallet').inputValue(), walletBeforeSample);
-  await lab('wallet').fill('100');
-  await lab('cost').fill('6');
-  await page.keyboard.press('b');
-  await page.keyboard.press('b');
-  assert.equal(await lab('wallet').inputValue(), '94');
-  const stops = await page.evaluate(() => {
-    const seen = new Set();
-    for (let i = 0; i < 120; i++) {
-      advance(1, 20);
-      seen.add(Number(document.querySelector('#lab-board').dataset.stopped));
-    }
-    return [...seen];
+  await branch('weapon').fill('1e-20');
+  assert.ok(await lab('spin').isDisabled());
+  await branch('weapon').fill('10');
+  await page.evaluate(() => {
+    // Use a real, blank stop on each reel to reach the shared deadline without an early natural hit.
+    const draw = StoryJackpot.drawPity;
+    StoryJackpot.drawPity = (state, rates, misses) => draw(state, rates, misses, () => 0);
   });
-  assert.deepEqual(stops, [0, 1, 2, 3]);
-  assert.match(await lab('summary').innerText(), /自然/);
-
-  // A guarantee in the one-line layout must produce an actual matching triple on the visible row.
-  await lab('sevens').selectOption('0');
-  for (const [key, category] of [['buff', /增益|加成|Buff/i], ['heal', /红心|治疗|回血/], ['weapon', /武器/]]) {
-    for (const name of keys) await branch(name).fill(name === key ? '100' : '0');
-    await lab('spin').click();
-    await page.evaluate(() => advance(120, 20));
-    assert.match(await lab('summary').innerText(), category);
-    assert.equal(await lab('board').getAttribute('data-lit-lines'), '1');
-    const label = await lab('board').getAttribute('aria-label');
-    const top = label.match(/上横线：([^。]+)/)[1].split('、');
-    assert.ok(top.length === 3 && top.every(id => id === top[0]));
-    if (key === 'heal') assert.equal(top[0], '红心');
-    if (key === 'weapon') {
-      const weaponNames = await page.evaluate(() => Object.values(Catalog.weapons).map(w => w.name));
-      assert.ok(weaponNames.includes(top[0]));
-    }
-    assert.equal(await lab('results').locator('li').count(), 1);
+  for (let n = 1; n <= 9; n++) {
+    await page.keyboard.press('b');
+    await page.evaluate(() => advance(90, 40));
+    assert.match(await lab('summary').innerText(), /经验/);
+    for (const key of keys) assert.equal(await meter(key).getAttribute('data-misses'), String(n));
   }
+  assert.equal(await lab('wallet').inputValue(), '55');
+  const xpBefore = await lab('level').innerText();
+  await page.keyboard.press('b');
+  await page.keyboard.press('b');
+  assert.equal(await lab('wallet').inputValue(), '45');
+  assert.equal(await lab('cost').inputValue(), '11');
+  assert.ok(await lab('spin').isDisabled());
+  assert.ok(await lab('model').isDisabled());
+  assert.match(await lab('chain').innerText(), /大保底-一键三联/);
+  const { phases, awards } = await page.evaluate(() => {
+    const chain = document.querySelector('#lab-chain'), board = document.querySelector('#lab-board');
+    const awards = new Map();
+    const stops = new Map();
+    for (let frame = 0; frame < 600; frame++) {
+      const stage = chain.dataset.index;
+      if (!stops.has(stage)) stops.set(stage, new Set());
+      stops.get(stage).add(Number(board.dataset.stopped));
+      const payout = document.querySelector('#lab-chain-award').textContent;
+      if (payout) awards.set(stage, payout);
+      if (document.querySelector('#lab-spin').getAttribute('aria-busy') !== 'true') break;
+      advance(1, 40);
+    }
+    return { phases: [...stops].map(([stage, seen]) => [stage, [...seen]]), awards: [...awards.values()] };
+  });
+  assert.deepEqual(phases, keys.map((_, i) => [String(i + 1), [0, 1, 2, 3]]));
+  assert.equal(awards.length, 3);
+  assert.match(awards[0], /Lv\.?\s*1/);
+  assert.match(awards[1], /百分点/);
+  assert.match(awards[2], /临时生命/);
+  assert.ok(await lab('spin').isEnabled());
+  const receipts = lab('results').locator(':scope > li[data-round]');
+  assert.deepEqual(await receipts.evaluateAll(rows => rows.map(row => row.dataset.kind)), keys);
+  assert.match(await receipts.nth(1).innerText(), /加成|提高|百分点/);
+  assert.match(await receipts.nth(2).innerText(), /临时生命/);
+  assert.equal(await lab('level').innerText(), xpBefore);
+  for (const key of keys) assert.equal(await meter(key).getAttribute('data-misses'), '0');
+
+  await lab('sevens').selectOption('3');
+  for (let i = 0; i < 3; i++) await point(i).selectOption('weapon');
+  assert.equal(await meter('weapon').getAttribute('data-rate'), '25');
+  assert.equal(await meter('weapon').getAttribute('data-remaining'), '4');
+  await point(1).selectOption('buff');
+  assert.equal(await meter('buff').getAttribute('data-rate'), '15');
+  assert.equal(await meter('buff').getAttribute('data-remaining'), '7');
+  await lab('sevens').selectOption('1');
+  assert.equal(await meter('weapon').getAttribute('data-rate'), '15');
+  assert.equal(await meter('buff').getAttribute('data-rate'), '10');
+  await lab('natural-only').click();
+  assert.deepEqual(await values(), ['0', '0', '0']);
+  for (const key of keys) assert.equal(await meter(key).getAttribute('data-rate'), '0');
+
+  const walletBefore = await lab('wallet').inputValue();
+  await lab('full-simulate').click();
+  const report = await lab('full-sim-result').evaluate(el => ({ ...el.dataset }));
+  assert.equal(Number(report.total), 10000);
+  assert.equal(Number(report.natural), 10000);
+  assert.equal(Number(report.naturalWins), Number(report.winningSpins));
+  assert.equal(Number(report.naturalCheckedLines), 20000);
+  assert.equal(Number(report.triples), 0);
+  // Each paid pull now yields three physical boards. Totals are per pull, not per board.
+  for (const key of keys) await branch(key).fill('100');
+  await lab('full-simulate').click();
+  const triples = await lab('full-sim-result').evaluate(el => ({ ...el.dataset }));
+  assert.equal(Number(triples.triples), 10000);
+  assert.equal(Number(triples.guaranteedRounds), 30000);
+  assert.equal(Number(triples.winningSpins), 10000);
+  assert.equal(Number(triples.doubles), 0);
+  assert.equal(Number(triples.natural), 0);
+  assert.equal(await lab('wallet').inputValue(), walletBefore);
+  assert.equal(await lab('cost').inputValue(), '11');
+  for (const key of keys) assert.equal(await meter(key).getAttribute('data-misses'), '0');
   await lab('branch-default').click();
-  assert.deepEqual(await values(), ['70', '10', '10', '10']);
-  const trialBalance = await lab('wallet').inputValue();
+  assert.deepEqual(await values(), ['10', '10', '10']);
   await lab('model').selectOption('live');
   assert.equal(await lab('wallet').inputValue(), '100');
   await lab('model').selectOption('full');
-  assert.equal(await lab('wallet').inputValue(), trialBalance);
+  assert.equal(await lab('wallet').inputValue(), walletBefore);
   assert.equal(await page.evaluate(() => JSON.stringify(SlotOdds.load('story'))), savedBefore);
   await lab('model').selectOption('live');
 }
@@ -141,7 +179,7 @@ export async function verifySlotLab(browser, url, mobile = false) {
     assert.equal(await lab('cost').inputValue(), '1');
     assert.match(await lab('level').innerText(), /Lv\.1/);
     assert.deepEqual(errors, []);
-    console.log('Isolated slot lab: full-pool branches, physical stops, 10,000-spin report, wallet, live odds and reveal tiers.');
+    console.log('Isolated slot lab: pity deadlines, triple reveal, luck allocation, physical stops, 10,000-spin report, wallet, live odds and reveal tiers.');
   } finally {
     await context.close();
   }

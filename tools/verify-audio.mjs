@@ -66,7 +66,12 @@ export async function verifyAudio(browser) {
     await audible();
     assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.phase]), [1, 'playing']);
     await page.waitForFunction(() => Game.state.time > 2);
-    // Keep the backing track gated so each payline cue must reach the actual output.
+    // Keep the backing track gated so each cue must reach the actual output.
+    for (const [cue, pitch] of [['pitySequence', 1], ['pityStamp', .86], ['pityStamp', 1.28]]) {
+      await page.waitForFunction(() => outputPeak() < .001);
+      await page.evaluate(([name, speed]) => Sound.play(name, 0, speed), [cue, pitch]);
+      await audible();
+    }
     for (let line = 1; line <= 5; line++) {
       await page.waitForFunction(() => outputPeak() < .001);
       await page.evaluate(n => Sound.reelBeat(n, 5), line);

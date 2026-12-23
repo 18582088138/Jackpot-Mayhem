@@ -23,9 +23,9 @@ export async function verifyOddsEditor(atlas, url) {
       atlas.locator('#odds-weapon-lab').click(),
     ]);
     try {
-      await trial.waitForFunction(() => document.querySelector('#lab-branch-total')?.textContent.includes('100%'));
+      await trial.waitForFunction(() => document.querySelector('[data-pity="weapon"]')?.dataset.remaining === '10');
       assert.equal(await trial.locator('#lab-model').inputValue(), 'full');
-      assert.equal(await trial.locator('[data-branch="natural"]').inputValue(), '70');
+      assert.equal(await trial.locator('[data-branch="weapon"]').inputValue(), '10');
       await trial.locator('#lab-full-simulate').click();
       assert.equal(await trial.locator('#lab-full-sim-result').getAttribute('data-total'), '10000');
     } finally {
