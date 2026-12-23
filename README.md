@@ -2,7 +2,7 @@
 
 一款可以离线游玩的俯视角纸片街机生存游戏。正式局「幸运 7 巡游」给角子小子三十分钟，在五座场馆中找齐幸运 7，回到广场开启安可先生的头奖谢幕。另外两条三分钟路线供测试武器与设施遭遇。
 
-**离线游玩**　[下载游戏 ZIP](https://github.com/18582088138/Jackpot-Mayhem/raw/refs/heads/main/release/Jackpot-Mayhem-web.zip)，完整解压后用浏览器打开 `index.html`。打开同目录的 `atlas.html` 可浏览 34 种武器、23 座 Boss 设施和对应的纪念品。
+**离线游玩**　[下载游戏 ZIP](https://github.com/18582088138/Jackpot-Mayhem/raw/refs/heads/main/release/Jackpot-Mayhem-web.zip)，完整解压后用浏览器打开 `index.html`。同目录的 `atlas.html` 收录武器、敌人、纪念品和场景。[Boss 图鉴](bosses.html) 按场次介绍五位馆主及追逐形态、五次广场巡场、安可的三幕终战和 23 座测试局设施。每页可查出场条件、走位与掉落。
 
 ![头奖狂潮实机画面，左侧为嘉年华战场，右侧为游园导览与角子机背包](preview.png)
 
@@ -133,7 +133,7 @@ npm test
 
 回归测试使用 Playwright 和本机 Chrome，自动启动独立测试服务器。可通过 `CHROME_PATH` 指定 Chrome 可执行文件。测试按固定随机种子跑完整局，验证移动、冲刺、拾币、摇奖、暂停与胜负结算。专项用例覆盖 Boss 出场及掉落、武器命中与升级、两种难度下的敌人成长、触屏操作、图鉴的在线与离线浏览，以及音频与静音设置。
 
-构建完成后运行 `python tools/package_game.py`，按游戏、图鉴和角子机试机台三个入口的实际引用生成 `release/Jackpot-Mayhem-web.zip`。
+构建完成后运行 `python tools/package_game.py`，按游戏、图鉴、Boss 专页及试机页面的实际引用生成 `release/Jackpot-Mayhem-web.zip`。
 
 内容工具可分别运行。Blender 资产脚本使用 2.79b 的内置渲染引擎，地图烘焙使用 Godot 4.4.1。
 

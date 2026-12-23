@@ -24,7 +24,10 @@
           <div class="cover-kicker" lang="en"><i></i> THE MIDWAY ARCHIVE</div>
           <h1 id="title">游园图鉴</h1>
           <p>查阅武器招式、怪客行踪与嘉年华的珍藏。</p>
-          <button id="show-new" class="new-link">浏览新增武器 <span aria-hidden="true">↘</span></button>
+          <div class="cover-links">
+            <a class="new-link" href="bosses.html" data-boss-link>Boss 图鉴 <span aria-hidden="true">↗</span></a>
+            <button id="show-new" class="new-link">浏览新增武器 <span aria-hidden="true">↘</span></button>
+          </div>
         </div>
         <canvas id="cover-art" width="1200" height="570" aria-hidden="true"></canvas>
       </section>
@@ -64,27 +67,27 @@
             <details>
               <summary>云顶留影馆</summary>
               <p>摩天轮的取相吊舱直达暗房。镜头盖仔、胶片尺蠖、闪光灯童抢着入镜。职工合照里空着一把椅子，椅背上搭着报幕员的领结。</p>
-              <a href="#boss-film">馆主图鉴 · 倒片放映师 ↗</a>
+              <a href="bosses.html#venue-film" data-boss-link>馆主图鉴 · 倒片放映师 ↗</a>
             </details>
             <details>
               <summary>焦糖锅炉房</summary>
               <p>推车后的货梯只运空桶。硬壳豆丁在秤台上乱蹦，纸桶搬运工挤作一排，糖丝卷工正拉紧细线。订单夹里还有一张「广播亭，一份，少放盐」。</p>
-              <a href="#boss-popcorn">馆主图鉴 · 爆米花伯爵 ↗</a>
+              <a href="bosses.html#venue-popcorn" data-boss-link>馆主图鉴 · 爆米花伯爵 ↗</a>
             </details>
             <details>
               <summary>牵线大戏院</summary>
               <p>掀开绣着手套的侧帘，线轴跑腿、白手套场务和牌九替身就会从剧务口排队涌来。观众都走了，座椅下的拍手器还在替他们鼓掌。</p>
-              <a href="#boss-puppet">馆主图鉴 · 提线剧团长 ↗</a>
+              <a href="bosses.html#venue-puppet" data-boss-link>馆主图鉴 · 提线剧团长 ↗</a>
             </details>
             <details>
               <summary>纸船夜港</summary>
               <p>鸭船池西岸的浮桥通往夜班船坞。泳圈水手从船棚滚出来，桨叶鱼跃过纸浪，票纸螃蟹横着上岸。最小的黄船挂着一盏员工接送灯。</p>
-              <a href="#boss-duck">馆主图鉴 · 发条鸭船长 ↗</a>
+              <a href="bosses.html#venue-duck" data-boss-link>馆主图鉴 · 发条鸭船长 ↗</a>
             </details>
             <details>
               <summary>偏心轮盘宫</summary>
               <p>黄铜小门后藏着三层环廊。筹码跑腿与方骰跟班在环间穿梭，举长柄的刮板侍者守着落珠碗。盘底压着每一年的头奖合影。</p>
-              <a href="#boss-roulette">馆主图鉴 · 旋风轮盘 ↗</a>
+              <a href="bosses.html#venue-roulette" data-boss-link>馆主图鉴 · 旋风轮盘 ↗</a>
             </details>
           </div>
         </div>
@@ -211,6 +214,8 @@
     <script src="src/boss-loot.js"></script>
     <script src="src/slot-odds.js"></script>
     <script src="src/atlas-records.js"></script>
+    <script src="src/stages.js"></script>
+    <script src="src/boss-guide.js"></script>
     <script src="src/atlas-art.js"></script>
     <script src="src/story-jackpot.js"></script>
     <script src="src/story-ui.js"></script>

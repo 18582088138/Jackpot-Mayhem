@@ -1,0 +1,59 @@
+.boss-book { padding-bottom: 48px; }
+.boss-book .mast { border-bottom: 1px solid var(--line); }
+.book-back { margin-left: auto; font-size: 14px; font-weight: 700; }
+.book-back:hover, #connections a:hover { text-decoration: underline; }
+.boss-book h1 { margin: 32px 0 22px; font: 900 clamp(35px, 5vw, 62px)/1.12 Georgia, 'Microsoft YaHei', serif; letter-spacing: -.045em; }
+.book-sections { display: flex; gap: 5px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.book-sections a { background: #e7e0cf; padding: 10px 18px; border-radius: 4px; font-size: 15px; font-weight: 750; }
+.book-sections small { margin-left: 8px; opacity: .8; font: bold 12px Consolas, monospace; }
+.book-sections a[aria-current] { background: #294a45; color: #fff0ce; }
+.book-spread { display: grid; grid-template-columns: minmax(175px, 22%) minmax(0, 1fr); gap: 26px; margin-top: 22px; align-items: start; }
+.picker { display: none; }
+#cast { display: grid; max-height: min(740px, 78vh); overflow-y: auto; }
+#cast a { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 5px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+#cast a:hover { background: #ebe5d5; }
+#cast a[aria-current] { background: #e4e9dd; border-left-color: #326759; }
+#cast canvas { flex: 0 0 auto; width: 48px; height: 44px; }
+#cast b, #cast small { display: block; }
+#cast b { font-size: 15px; }
+#cast small { color: #646457; font-size: 12px; margin-top: 3px; }
+.bill { background: #28453f; color: #fff1cd; position: relative; display: grid; grid-template-columns: minmax(190px, 40%) 1fr; align-items: center; border: 3px double #b69c6a; }
+.portrait-frame { margin: 16px; display: grid; place-items: center; position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 1.28; border: 3px double #ab8453; background: repeating-conic-gradient(from -.09turn, #e7bd80 0deg 8deg, #efcc93 8deg 16deg); }
+.portrait-frame::before { content: ''; position: absolute; z-index: -1; width: 61%; aspect-ratio: 1; border-radius: 50%; background: #f1d6a5; border: 4px double #9f784a; box-shadow: 0 0 0 5px #f2d29a80; }
+#boss-portrait { width: 75%; height: 82%; object-fit: contain; filter: drop-shadow(2px 4px 0 #644a3440); }
+.bill-text { min-width: 0; padding: 24px 26px 24px 5px; }
+.venue-label { font-size: 13px; font-weight: 700; color: #e6c683; }
+.bill h2 { font-size: clamp(27px, 3.1vw, 47px); line-height: 1.18; margin: .26em 0; letter-spacing: -.035em; }
+.bill p { font-size: 15px; color: #eee8d5; line-height: 1.8; margin: 10px 0 0; }
+#forms { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 16px; }
+#forms a { font-size: 13px; font-weight: 700; padding: 6px 12px; border: 1px solid #9caa95; border-radius: 2px; }
+#forms a[aria-current] { color: #293d36; background: #f2d08c; border-color: #f2d08c; }
+.field-notes { padding: 6px 24px 18px; background: #fbf7eb; border: 1px solid #ccc4b2; border-top: 0; }
+.field-notes section { display: grid; grid-template-columns: minmax(94px, 19%) 1fr; gap: 8px; align-items: baseline; padding: 15px 0; border-bottom: 1px solid #dcd3c1; }
+.field-notes h3 { font-size: 16px; color: #864937; margin: 0; }
+.field-notes p, .field-notes dl { font-size: 15px; line-height: 1.72; margin: 0; }
+.field-notes dt { font-weight: 760; }
+.field-notes dt:not(:first-child) { margin-top: 9px; }
+.field-notes dd { margin: 2px 0 0; }
+#connections { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-top: 15px; }
+#connections a { font-size: 13px; font-weight: 750; color: #315d53; }
+@media (max-width: 760px) {
+  .book-spread { display: block; margin-top: 12px; }
+  #cast { display: none; }
+  .picker { display: flex; gap: 12px; align-items: center; font-size: 14px; font-weight: 750; margin: 0 0 12px; }
+  .picker select { flex: 1; min-width: 0; padding: 7px; background: #fffaf0; border: 1px solid #a09683; }
+  .boss-book h1 { margin: 21px 0 14px; }
+  .book-sections { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .book-sections a { padding: 9px 3px; text-align: center; font-size: 13px; }
+  .book-sections small { display: block; margin: 2px 0 0; }
+  .bill { grid-template-columns: minmax(114px, 34%) 1fr; }
+  .portrait-frame { margin: 8px; aspect-ratio: .83; }
+  .bill-text { padding: 14px 12px 14px 3px; }
+  .bill h2 { font-size: clamp(22px, 5.4vw, 34px); }
+  .bill p, .field-notes p, .field-notes dl { font-size: 14px; }
+  #forms { margin-top: 9px; }
+  #forms a { padding: 5px 7px; }
+  .field-notes { padding: 3px 14px 15px; }
+  .field-notes section { display: block; padding: 13px 0; }
+  .field-notes h3 { margin-bottom: 5px; }
+}

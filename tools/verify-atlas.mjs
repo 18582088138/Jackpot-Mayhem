@@ -264,6 +264,29 @@ export async function verifyAtlas(browser, port) {
       await page.locator('#query').fill('B-001');
       assert.equal(await cards.count(), 1);
       await cards.first().click();
+      await page.waitForURL('**/bosses.html#venue-roulette');
+      assert.equal(await page.locator('#boss-name').innerText(), '旋风轮盘');
+      assert.match(await page.locator('#encounter').innerText(), /18、24、30/);
+      await page.getByRole('link', { name: '追逐形态' }).click();
+      assert.equal(await page.locator('#boss-name').innerText(), '脱轴飞轮');
+      assert.match(await page.locator('#reward').innerText(), /三秒/);
+      await page.goBack();
+      assert.equal(await page.locator('#boss-name').innerText(), '旋风轮盘');
+      await page.locator('#sections [data-section="patrol"]').click();
+      assert.match(await page.locator('#encounter').innerText(), /5:00/);
+      await page.locator('#sections [data-section="finale"]').click();
+      assert.equal(await page.locator('#moves dt').count(), 3);
+      await page.locator('#sections [data-section="test"]').click();
+      assert.equal(await page.locator('#boss-picker option').count(), 23);
+      await page.locator('#boss-picker').selectOption('test-bossSlot');
+      assert.match(await page.locator('#encounter').innerText(), /星灯轮盘场在 1:45 固定登场/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      assert.equal(await page.evaluate(() => [...BossGuide.pages.values()].every(p =>
+        p.intro && p.encounter && p.reward && p.moves.every(([name, hint]) => name && hint))), true);
+      await page.locator('#connections a').filter({ hasText: '发条手柄' }).click();
+      assert.equal(await page.locator('#record-title').innerText(), '发条手柄');
+      // Existing bookmarks still open the record and its related item.
+      await page.goto(url + '#boss-roulette');
       await page.locator('.related').click();
       assert.equal(await page.locator('#record-title').innerText(), '黄铜轴承');
       await page.locator('.related').click();

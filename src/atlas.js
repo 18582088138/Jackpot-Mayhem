@@ -8,6 +8,10 @@
     newOnly = get('new-only'),
     dialog = get('record');
   const params = new URLSearchParams(location.search);
+  const bossBook = params.get('from') === 'game' ? 'bosses.html?from=game' : 'bosses.html';
+  if (params.get('from') === 'game') for (const link of document.querySelectorAll('[data-boss-link]')) {
+    link.href = bossBook + link.hash;
+  }
   let group = Object.hasOwn(groups, params.get('group')) ? params.get('group') : 'all';
   let visible = [],
     record = null,
@@ -44,6 +48,8 @@
           e.code,
           groups[e.group],
           e.description,
+          ...(e.group === 'boss' ? [...BossGuide.pages.values()].filter(p => p.id === e.id)
+            .map(p => BossGuide.sections[p.section] + ' ' + p.place + ' ' + p.encounter) : []),
           ...(e.stats || []).map((pair) => pair[1]),
         ].join(' '),
       ),
@@ -87,7 +93,9 @@
     return plate;
   }
   function makeCard(e) {
-    const card = element('button', 'entry');
+    const dossier = e.group === 'boss' && BossGuide.forActor(e.id);
+    const card = element(dossier ? 'a' : 'button', 'entry');
+    if (dossier) card.href = bossBook + '#' + dossier.key;
     card.dataset.key = e.key;
     card.setAttribute('aria-label', e.name + '，' + groups[e.group] + '，查看详情');
     const info = element('span', 'entry-text'),
@@ -205,7 +213,7 @@
     const panel = element('div', 'progress-panel'),
       top = element('div', 'progress-title');
     const note = element('small', 'stat-note');
-    top.append(element('b', null, weapon ? '武器等级' : boss ? '第 ' + rank + ' 波登场' : '登场波次'));
+    top.append(element('b', null, weapon ? '武器等级' : boss ? '测试局 · 第 ' + rank + ' 波登场' : '登场波次'));
     if (!weapon) {
       const select = element('select');
       select.setAttribute('aria-label', '预览难度');
@@ -294,6 +302,12 @@
     if (!e.storyOnly && ['weapon', 'mob', 'boss'].includes(e.group)) progressionPanel(e, plate, copy, stats);
     else statGrid(stats, e.stats);
     copy.append(stats);
+    if (e.group === 'boss') {
+      const dossier = BossGuide.forActor(e.id);
+      const link = element('a', 'dossier-link', '查看 Boss 图鉴 ↗');
+      link.href = bossBook + '#' + dossier.key;
+      copy.append(link);
+    }
     if (e.related && byKey.has(e.related)) {
       const b = element('button', 'related', e.relation + ' · ' + byKey.get(e.related).name + ' ↗');
       b.onclick = () => open(e.related);
@@ -344,7 +358,7 @@
   }
   get('entries').onclick = (evt) => {
     const card = evt.target.closest('.entry');
-    if (card) open(card.dataset.key);
+    if (card && card.tagName !== 'A') open(card.dataset.key);
   };
   get('previous').onclick = () => step(-1);
   get('next').onclick = () => step(1);

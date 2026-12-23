@@ -222,6 +222,10 @@ h1 {
 .new-link:hover {
   background: #ffdb8e;
 }
+.cover-links { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.cover-links a.new-link { display: inline-block; }
+.cover-links button.new-link { background: transparent; color: #ffedbc; padding-inline: 0; box-shadow: none; border-color: transparent; }
+.dossier-link { display: inline-block; margin: 10px 12px 0 0; color: #315e53; text-decoration: underline; font-weight: 750; }
 #cover-art {
   position: absolute;
   right: 1%;
