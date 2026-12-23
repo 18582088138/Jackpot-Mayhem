@@ -977,6 +977,17 @@ body:has(dialog[open]) {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+.odds-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#odds-lab[aria-disabled='true'] {
+  opacity: .52;
+  cursor: default;
+}
+#odds-lab[href]:hover { background: #254946; }
 .odds-modes button {
   padding: 8px 13px;
   background: transparent;

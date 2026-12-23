@@ -129,6 +129,14 @@
     get('odds-status').textContent = error || message || (isDirty() ? '草稿尚未应用。' : '当前配置已生效。');
     get('odds-apply').disabled = Boolean(error) || !isDirty();
     get('odds-simulate').disabled = Boolean(error) || Boolean(simulation);
+    const lab = get('odds-lab');
+    lab.setAttribute('aria-disabled', String(Boolean(error)));
+    lab.title = error || (mode === 'story' ? '在新标签页用当前草稿与所选线数试摇' : '用测试局草稿试摇，按实战开放上排');
+    if (error) lab.removeAttribute('href');
+    else {
+      const options = new URLSearchParams({ mode, sevens: mode === 'story' ? get('odds-sevens').value : 0, config: JSON.stringify(draft) });
+      lab.href = 'slot-lab.html#' + options;
+    }
   }
   function clearSimulation() {
     if (simulation) cancelAnimationFrame(simulation.frame);
@@ -146,7 +154,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.oddsMode === mode));
     }
     get('odds-sim-note').textContent = mode === 'test'
-      ? '测试局实战使用上排。可在这里比较测试奖池在不同开线数下的表现。'
+      ? '测试局试机台和实战都使用上排。批量模拟可比较测试奖池在不同开线数下的表现。'
       : '以草稿参数模拟完整盘面，观察各条线的实际命中率。';
     syncInputs();
     update();

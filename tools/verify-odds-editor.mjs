@@ -21,6 +21,22 @@ export async function verifyOddsEditor(atlas, url) {
     for (const [key, value] of [['buff', '0'], ['heal', '0'], ['miss', '100']]) await rate(key).fill(value);
     assert.equal(await game.evaluate(() => SlotOdds.load('story').rates.miss), 10, 'Draft changed an open game');
     await atlas.locator('#odds-sevens').selectOption('3');
+    const [lab] = await Promise.all([
+      atlas.waitForEvent('popup'),
+      atlas.locator('#odds-lab').click(),
+    ]);
+    try {
+      const miss = lab.locator('#lab-rates [data-rate="miss"]');
+      await miss.waitFor();
+      assert.equal(await miss.inputValue(), '100');
+      assert.equal(await lab.locator('#lab-sevens').inputValue(), '3');
+      assert.equal(await lab.evaluate(() => typeof window.Game), 'undefined');
+      await lab.locator('#lab-spin').click();
+      await lab.waitForFunction(() => document.querySelector('#lab-summary').textContent.includes('经验 +5'));
+      assert.equal(await game.evaluate(() => SlotOdds.load('story').rates.miss), 10);
+    } finally {
+      await lab.close();
+    }
     await atlas.locator('#odds-simulate').click();
     await atlas.locator('#odds-sim-results').waitFor({ state: 'visible' });
     assert.equal(await atlas.locator('#odds-blank-rate').innerText(), '100%');

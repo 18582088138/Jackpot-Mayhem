@@ -1,4 +1,4 @@
-"""Package both offline entry points and their local runtime assets."""
+"""Package the offline game, atlas and slot-machine lab with their local assets."""
 from base64 import b64encode
 from html.parser import HTMLParser
 from pathlib import Path
@@ -7,11 +7,12 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 BGM = ROOT / "assets/audio/auditions/A5b-tiptoe-walk.mp3"
+ENTRY_POINTS = ("index.html", "atlas.html", "slot-lab.html")
 
 class RuntimeFiles(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.paths = {"index.html", "atlas.html", "dist/THREE-LICENSE.txt"}
+        self.paths = {*ENTRY_POINTS, "dist/THREE-LICENSE.txt"}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -29,7 +30,7 @@ if __name__ == "__main__":
     if not music_script.exists() or music_script.read_bytes() != music_bytes:
         music_script.write_bytes(music_bytes)
     runtime = RuntimeFiles()
-    for entry in ("index.html", "atlas.html"):
+    for entry in ENTRY_POINTS:
         runtime.feed((ROOT / entry).read_text(encoding="utf-8"))
     archive = ROOT / "release/Jackpot-Mayhem-web.zip"
     archive.parent.mkdir(exist_ok=True)
