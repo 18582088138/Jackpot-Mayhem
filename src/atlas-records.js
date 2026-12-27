@@ -133,7 +133,7 @@ window.Archive = (() => {
     stats: [
       ['每枚经验', 1],
       ['每枚余额', 1],
-      ['巡游摇奖费用', '第几次摇奖就投入几枚'],
+      ['巡游摇奖费用', '1 / 2 / 3 / 4 枚，随幸运 7 数量变化'],
       ['测试局摇奖费用', mode.spinCost + ' 枚'],
     ],
   });
@@ -171,15 +171,15 @@ window.Archive = (() => {
   }
   add('item', 'heart', bossIds.length + 2, {
     name: '红心补给', english: 'HEART REFILL', art: 'heart', kind: '摇奖奖励',
-    description: '正式巡游中治疗 30 点。三分钟测试局中生命上限提高 20，并立即治疗 50 点。溢出的治疗覆盖成彩色临时血条，可以叠层，受伤先扣临时生命。',
+    description: '每条红心线立即治疗 30 点。集齐三枚幸运 7 后，每条治疗 45 点。溢出的治疗存入临时血条，受伤先扣临时生命。',
     stats: [['来源', '口袋摇奖机'], ['命中条件', '同线三颗红心']],
   });
   function addSlotBuff(buff, id, offset, english) {
     const info = SlotOdds.buffs[buff];
     add('item', id, bossIds.length + offset, {
       name: info.name, english, kind: '摇奖增益', art: 'buff:' + buff,
-      description: '每中一条线，' + info.detail + '。多条中奖线的效果可以叠加。',
-      stats: [['来源', '口袋摇奖机'], ['命中条件', '同线三个相同增益图标'], ['生效范围', '当前游园']],
+      description: '每次获得升一级，每级增幅 10%，最高五级。剩余时间刷新为等级乘以 10 秒，到期移除。集齐三枚幸运 7 后取得或刷新的增益每级为 15%。',
+      stats: [['来源', '口袋摇奖机'], ['命中条件', '同线三个相同增益图标'], ['持续时间', '10 至 50 秒']],
     });
   }
   // Keep the original attack and movement entry links and accession numbers.
@@ -224,7 +224,7 @@ window.Archive = (() => {
   });
   add('item', 'luckyToken', bossIds.length + 5, {
     name: '幸运 7 字片', english: 'ENAMEL SEVEN', kind: '巡游任务道具', art: 'storySeven',
-    description: '领队机台自带上横线。前两枚红珐琅字片依次开启下、中横线，第三枚接通两条对角线。拾起字片也会唤醒对应馆主的护送发条。',
+    description: '领队机台自带上横线。前两枚字片依次开启下、中横线，第三枚使新获得的摇奖奖励效果增加 50%。每枚还提高普通怪掉币率 10 个百分点，同时唤醒馆主的护送发条。',
     stats: [['每局可得', '3 枚'], ['来源', '五馆馆主出奖匣']], related: 'boss-encore', relation: '头奖谢幕',
   });
   add('item', 'lockerChest', bossIds.length + 6, {

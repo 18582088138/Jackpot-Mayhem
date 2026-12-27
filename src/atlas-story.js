@@ -3,24 +3,24 @@
   const count = document.getElementById('story-seven-count');
   const canvas = document.getElementById('story-reels');
   const status = document.getElementById('story-pay-result');
-  // Keep the symbols fixed so readers can compare the four payline layouts.
+  // Show the same draw at each unlock level so its cost and rewards can be compared.
   const board = [
-    'heart', 'buff:speed', 'cards',
-    'heart', 'cards', 'buff:speed',
-    'cards', 'cards', 'cards',
+    'xpTicket', 'xpTicket', 'xpTicket',
+    'heart', 'heart', 'heart',
+    'chest', 'chest', 'chest',
   ];
   const notes = [
-    '上排的红心、移速和飞旋扑克牌各不相同。若花 1 币摇奖，本次获得 1 点角色经验。',
-    '第一枚打开下排。新开的一行连出三个飞旋扑克牌图标，获得一次武器奖励。',
-    '第二枚打开中排。中排没有三连，下排仍然获得一次武器奖励。',
-    '第三枚接通两条对角线。下排和左下至右上的斜线都连出飞旋扑克牌，本次发两次武器奖励。',
+    '投入 1 币，上排三张经验券获得 2 点经验。',
+    '投入 2 币，上排获得 2 点经验。新开的下排连出宝箱，可选一把武器。',
+    '投入 3 币，三条横线逐条领奖。本盘获得 2 点经验、一次武器选择和 30 点治疗。',
+    '投入 4 币，同样的三条横线获得 3 点经验和 45 点治疗。宝箱选出的武器伤害提高 50%，持续时间按等级计算。',
   ];
   function showShutters() {
     const sevens = Number(count.value);
-    const winningLines = SlotOdds.judge(board, sevens);
+    const lines = RewardStrategy.enabledLines(sevens);
     StoryUI.drawBoard(canvas, sevens, {
-      board, sevens, winningLines, activeLines: SlotOdds.enabledLines(sevens),
-      cost: 1, xp: winningLines.length ? 0 : 1,
+      board, sevens, winningLines: lines, activeLines: lines,
+      cost: sevens + 1, xp: sevens === 3 ? 3 : 2,
     });
     status.textContent = notes[sevens];
   }

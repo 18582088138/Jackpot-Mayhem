@@ -1075,7 +1075,7 @@ body:has(dialog[open]) {
 [data-rate-color='weapon'] { background: #ae7832; }
 [data-rate-color='buff'] { background: #4d7770; }
 [data-rate-color='heal'] { background: #b25749; }
-[data-rate-color='miss'] { background: #99968b; }
+[data-rate-color='xp'] { background: #76668e; }
 .odds-table {
   border-collapse: collapse;
   width: 100%;
@@ -1130,6 +1130,12 @@ body:has(dialog[open]) {
   line-height: 2;
 }
 .odds-pool summary::marker { color: var(--red); }
+.odds-pool-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.odds-pool-scroll:has(select) .odds-table { min-width: 450px; }
+.odds-table select { min-height: 32px; }
 .odds-pool > p {
   margin: 3px 0 6px;
   font-size: 12px;

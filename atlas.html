@@ -50,10 +50,10 @@
             <h2>出口还亮着「1」。</h2>
             <p>闭园铃已经响了。角子小子从广播亭接住半张职工票，上面写着「安可，报幕员」。从乐园开张那天起，就没人替他打过离园孔。</p>
             <p>这趟夜班巡游全程三十分钟。五位馆主各守一只出奖匣，击败他们，会掉出宝箱或红珐琅「幸运 7」。收下字片的瞬间，馆主便换上第二形态，一路追出馆门。躲进下一馆时，别忘了回头看看谁守在门外。</p>
-            <p>领队机台的上排原本就亮着。前两枚字片依次提起下排和中排的卷帘。第三枚接通两条斜线时，广场上的头奖摇杆也会弹起。今晚，角子小子打算亲口念一次报幕员的名字。</p>
+            <p>领队机台的上排原本就亮着。前两枚字片依次提起下排和中排的卷帘。第三枚让三排的奖励都增强，广场上的头奖摇杆也会弹起。今晚，角子小子打算亲口念一次报幕员的名字。</p>
             <details>
               <summary>机台内盖 · 三排卷帘</summary>
-              <p>战斗中按 B 即可摇奖。第一次花 1 币，以后每摇一次费用加 1。切换字片数量，可以用同一个停盘比较四档中奖线。</p>
+              <p>战斗中按 B 摇奖，每次花费等于持有的幸运 7 数量加 1。切换字片数量可查看开放的横排和每次奖励的变化。</p>
               <label class="line-control">持有的幸运 7
                 <select id="story-seven-count">
                   <option value="0">0 枚</option><option value="1">1 枚</option>
@@ -62,7 +62,7 @@
               </label>
               <canvas id="story-reels" width="510" height="300" role="img" aria-label="上排已开启的三轴角子机"></canvas>
               <p id="story-pay-result" aria-live="polite">开局上排就能判奖。</p>
-              <p>同一条线上，三个相同武器图标派发对应武器，三个相同增益图标提升对应属性，三颗红心治疗 30 点。溢出治疗存入临时血条。多条线中奖就逐线叠加，整盘全空才获得「本次费用 × 已开线数」点经验。<a href="#odds">查看和调整摇奖赔率 ↗</a></p>
+              <p>每条横排独立抽取武器宝箱、增益、治疗或经验。武器宝箱最多给出三件武器供选择。红心治疗 30 点，经验奖增加 2 点经验。三枚幸运 7 时对应提升为 45 点和 3 点。<a href="#odds">查看和调整摇奖赔率 ↗</a></p>
             </details>
             <details>
               <summary>夜班名册 · 五种怪客</summary>
@@ -165,9 +165,9 @@
         <div class="odds-heading">
           <div>
             <h1 id="odds-title" tabindex="-1">摇奖赔率</h1>
-            <p>全武器试验的三根滚轴各装有 34 种武器。自然停盘之外，武器、增益、红心分别累计保底，多类同时到期会连续开奖。</p>
+            <p>每条开放横排各发一份奖励。可分别调整正式局和三分钟测试局的奖项概率、武器宝箱候选权重与增益权重。</p>
           </div>
-          <a id="odds-weapon-lab" class="odds-primary" href="slot-lab.html" target="_blank" rel="noopener">全武器试摇 <span aria-hidden="true">↗</span></a>
+          <a id="odds-weapon-lab" class="odds-primary" href="slot-lab.html" target="_blank" rel="noopener">角子机试机台 <span aria-hidden="true">↗</span></a>
         </div>
         <div class="odds-heading-actions">
           <div class="odds-modes" role="group" aria-label="选择实战奖池">
@@ -179,7 +179,7 @@
         <div class="odds-layout">
           <div class="odds-panel">
             <h2>实战单线奖池</h2>
-            <p>每条已开线使用同一组概率。多线中奖逐线发奖，整盘全空补偿「金币花费 × 已开线数」点经验。</p>
+            <p>武器宝箱从候选中选一件。增益、治疗和经验按各自命中的行直接发放。</p>
             <div id="odds-bar" class="odds-bar" aria-hidden="true"></div>
             <table class="odds-table">
               <thead><tr><th scope="col">结果</th><th scope="col">生效概率</th><th scope="col">草稿概率</th></tr></thead>
@@ -200,7 +200,7 @@
               <label for="odds-sevens">有效线
                 <select id="odds-sevens">
                   <option value="0">1 条 · 上排</option><option value="1">2 条 · 加开下排</option>
-                  <option value="2">3 条 · 加开中排</option><option value="3">5 条 · 加开双对角线</option>
+                  <option value="2">3 条 · 加开中排</option><option value="3">3 条 · 奖励增强</option>
                 </select>
               </label>
               <button type="button" id="odds-simulate" class="odds-primary">模拟 10,000 次</button>
@@ -208,15 +208,15 @@
             <p id="odds-sim-status" class="odds-status" role="status"></p>
             <div id="odds-sim-results" hidden>
               <dl class="odds-summary">
-                <div><dt>整盘全空率</dt><dd id="odds-blank-rate"></dd></div>
-                <div><dt>平均中奖线数</dt><dd id="odds-mean-lines"></dd></div>
+                <div><dt>发放武器宝箱</dt><dd id="odds-chest-count"></dd></div>
+                <div><dt>宝箱无候选转经验</dt><dd id="odds-converted"></dd></div>
               </dl>
               <table class="odds-table odds-observed">
                 <caption>逐线实测概率</caption>
-                <thead><tr><th scope="col">中奖线</th><th scope="col">武器</th><th scope="col">增益</th><th scope="col">红心</th><th scope="col">未中</th></tr></thead>
+                <thead><tr><th scope="col">横排</th><th scope="col">武器箱</th><th scope="col">增益</th><th scope="col">红心</th><th scope="col">经验</th></tr></thead>
                 <tbody id="odds-measured"></tbody>
               </table>
-              <h3 class="odds-hit-title">每摇中奖线数分布</h3>
+              <h3 class="odds-hit-title">每摇发放的武器宝箱数</h3>
               <dl id="odds-hit-distribution" class="odds-hits"></dl>
             </div>
           </section>
@@ -247,12 +247,13 @@
     <script src="src/boss-art.js"></script>
     <script src="src/boss-loot.js"></script>
     <script src="src/slot-odds.js"></script>
+    <script src="src/reward-odds.js"></script>
+    <script src="src/reward-strategy.js"></script>
     <script src="src/atlas-records.js"></script>
     <script src="src/stages.js"></script>
     <script src="src/boss-guide.js"></script>
     <script src="src/boss-book.js"></script>
     <script src="src/atlas-art.js"></script>
-    <script src="src/story-jackpot.js"></script>
     <script src="src/story-ui.js"></script>
     <script src="src/atlas-story.js"></script>
     <script src="src/atlas-odds.js"></script>

@@ -8,7 +8,7 @@ export async function verifyWeapons(page) {
     for (const [id, w] of newWeapons) {
       const s = Game.reset(),
         p = s.player;
-      SlotOdds.save('test', SlotOdds.defaults());
+      RewardOdds.save('test', RewardOdds.defaults());
       Game.pause('bag');
       const previews = [...document.querySelectorAll('.prize-pool [data-prize]')].map(
         (el) => el.dataset.prize,
@@ -17,13 +17,21 @@ export async function verifyWeapons(page) {
         throw Error('First-spin preview failed for ' + id);
       Game.resume();
       Game.begin();
-      s.coins = Game.mode.spinCost;
-      const config = SlotOdds.defaults();
-      config.rates = { weapon: 100, buff: 0, heal: 0, miss: 0 };
+      const target = s.enemies[0];
+      s.enemies = [];
+      s.drops = [];
+      s.spawnIn = 99;
+      s.coins = RewardStrategy.cost(s);
+      const config = RewardOdds.defaults();
+      config.rates = { weapon: 100, buff: 0, heal: 0, xp: 0 };
       for (const key of Object.keys(config.weapons)) config.weapons[key] = Number(key === id);
-      SlotOdds.save('test', config);
-      if (Game.spin()?.icon !== id || s.weapons[id] !== 1 || s.coins !== 0)
-        throw Error('Prize pool failed for ' + id);
+      RewardOdds.save('test', config);
+      if (Game.spin()?.icon !== 'chest' || RewardStrategy.offer(s)?.choices[0] !== id || s.coins !== 0)
+        throw Error('Chest pool failed for ' + id);
+      advance(30);
+      if (s.phase === 'playing') Game.openRewardChest();
+      if (!Game.chooseReward(id) || s.weapons[id] !== 1 || s.rewardStrategy.weaponTimers[id] !== 30)
+        throw Error('Weapon choice failed for ' + id);
       const tile = document.createElement('canvas');
       tile.width = tile.height = 64;
       Art.symbol(tile.getContext('2d'), id, 32, 32);
@@ -31,7 +39,6 @@ export async function verifyWeapons(page) {
       icons.add(tile.toDataURL());
       // Isolate the new prize from the starter card and keep a stationary target in its path.
       s.weapons = { [id]: 1 };
-      const target = s.enemies[0];
       Object.assign(target, {
         x: p.x + (w.style === 'orbit' ? w.radius : 72),
         y: p.y,
@@ -47,18 +54,15 @@ export async function verifyWeapons(page) {
       if (['chain', 'nova'].includes(w.style) && !s.fx.some((fx) => fx.kind === 'cast' && fx.weapon === id))
         throw Error('Missing cast illustration for ' + id);
     }
-    SlotOdds.save('test', SlotOdds.defaults());
+    RewardOdds.save('test', RewardOdds.defaults());
     const s = Game.reset();
-    s.spins = 4;
-    s.weapons = { cards: 6, crescent: 3, chime: 1, drum: 6 };
+    s.weapons = Object.fromEntries(Object.keys(Catalog.weapons).slice(0, 9).map(id => [id, 6]));
+    const held = Object.keys(s.weapons);
+    s.weapons[held[1]] = 3;
     Game.pause('bag');
     const eligible = [...document.querySelectorAll('.prize-pool [data-prize]')].map((el) => el.dataset.prize);
-    if (eligible.length !== 2 || !eligible.includes('crescent') || !eligible.includes('chime'))
-      throw Error('Full backpack preview must show only available upgrades');
-    s.weapons.crescent = s.weapons.chime = 6;
-    const finalPool = Game.prizePool();
-    if (finalPool.newWeapons.length || finalPool.upgrades.length || !finalPool.boosts.includes('heart'))
-      throw Error('Maxed loadout must draw from stat rewards');
+    if (eligible.length !== Object.keys(Catalog.weapons).length - 8 || !eligible.includes(held[1]) || eligible.includes(held[0]))
+      throw Error('The nine-slot backpack should keep replacement options and exclude max-level weapons');
     Game.resume();
     return { weapons: newWeapons.length, distinctIcons: icons.size };
   });
