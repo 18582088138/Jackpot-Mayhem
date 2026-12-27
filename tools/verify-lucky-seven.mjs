@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installGameClock } from './verify-clock.mjs';
 import { verifyOddsEditor } from './verify-odds-editor.mjs';
 import { verifyMachine, verifyTemporaryHealth } from './verify-story-machine.mjs';
+import { forceRewardCategory } from './verify-spin.mjs';
 
 const venues = ['film', 'popcorn', 'puppet', 'duck', 'roulette'];
 
@@ -83,38 +84,33 @@ async function clearVenue(page, id) {
   return battle;
 }
 
-async function spinAfterPickup(page, sevens, price) {
-  const balance = await page.evaluate(price => {
+async function spinAfterPickup(page, sevens) {
+  const price = sevens + 1;
+  const before = await page.evaluate(price => {
     const s = Game.state;
     s.coins = Math.max(s.coins, price);
-    return s.coins;
+    return { coins: s.coins, spins: s.spins };
   }, price);
   await page.keyboard.press('b');
   assert.deepEqual(await page.evaluate(() => [Game.state.phase, Game.state.spins, Game.state.coins,
-    document.querySelector('dialog').open]), ['playing', price, balance - price, false]);
+    document.querySelector('dialog').open]), ['playing', before.spins + 1, before.coins - price, false]);
   await page.evaluate(() => advance(38));
   const board = await page.locator('#story-board').getAttribute('aria-label');
-  const { spin, names } = await page.evaluate(() => {
-    const spin = Game.state.lastSpin;
-    const names = spin.board.map(id => id === 'heart' ? '红心' : id.startsWith('buff:') ?
-      SlotOdds.buffs[id.slice(5)].name : Catalog.weapons[id].name);
-    return { spin, names };
-  });
-  const lines = [[0,1,2], [3,4,5], [6,7,8], [0,4,8], [6,4,2]];
-  const active = [[0], [0,2], [0,1,2], [0,1,2,3,4]][sevens];
+  const spin = await page.evaluate(() => Game.state.lastSpin);
+  const active = [[0], [0,2], [0,2,1], [0,2,1]][sevens];
   for (const [row, label] of ['上横线：', '中横线：', '下横线：'].entries()) {
     assert.equal(board.includes(label), active.includes(row));
-    if (active.includes(row)) assert.ok(board.includes(label + names.slice(3*row, 3*row+3).join('、')));
+    if (active.includes(row)) {
+      assert.ok(board.includes(label + '红心、红心、红心'));
+      assert.deepEqual(spin.board.slice(row * 3, row * 3 + 3), ['heart','heart','heart']);
+    }
   }
-  const wins = active.filter(id => {
-    const [a,b,c] = lines[id];
-    return spin.board[a] === spin.board[b] && spin.board[b] === spin.board[c];
-  });
-  assert.deepEqual(new Set(spin.winningLines), new Set(wins));
+  assert.deepEqual(spin.winningLines, active);
   assert.equal(spin.cost, price);
 }
 
 async function verifyRoute(page) {
+  await forceRewardCategory(page, 'heal');
   const park = await page.evaluate(() => {
     Game.state.player.invul = 10000;
     Game.state.weapons = {};
@@ -127,7 +123,6 @@ async function verifyRoute(page) {
   await page.keyboard.press('e');
   assert.equal(await page.evaluate(() => Game.state.story.area), 'plaza', 'Premature final lever');
   const sevens = [], chests = [];
-  let price = 1;
   const pursuers = () => page.evaluate(() => Game.state.story.pursuers.map(e => ({
     id: e.id, venue: e.venueId, x: e.x, y: e.y, hp: e.hp, waitingAt: e.waitingAt,
     active: Game.state.enemies.includes(e) && !e.dead,
@@ -194,18 +189,18 @@ async function verifyRoute(page) {
       const e = s.story.pursuers.find(e => e.venueId === id);
       return { status: s.story.venues[id].status, sevens: s.story.sevens, coins: s.coins,
         looseCoins: s.drops.filter(d => d.type === 'coin').length,
-        relics: [...s.relics], relicName: Catalog.enemies[id].relic, cost: StoryJackpot.cost(s),
+        relics: [...s.relics], relicName: Catalog.enemies[id].relic, cost: RewardStrategy.cost(s),
         form: e && { skin: e.skin, speed: e.speed, hp: e.maxHp, x: e.x, y: e.y,
           active: s.enemies.includes(e) && e.area === id && !e.dead } };
     }, { id, drop });
     assert.equal(claimed.status, 'cleared', id + ' pickup');
-    assert.equal(claimed.cost, price, 'Door or seven changed the next spin price');
+    assert.equal(claimed.cost, claimed.sevens + 1, 'Price must follow the collected sevens');
     if (drop.type === 'seven') {
       sevens.push(id);
       assert.equal(claimed.form.skin, park.venues[id].pursuerSkin);
       assert.ok(claimed.form.active && claimed.form.hp > battle.firstForm.hp && claimed.form.speed > battle.firstForm.speed);
       assert.ok(Math.hypot(claimed.form.x - drop.x, claimed.form.y - drop.y) < 50, 'Transformation location');
-      await spinAfterPickup(page, sevens.length, price++);
+      await spinAfterPickup(page, sevens.length);
     } else {
       chests.push(id);
       assert.equal(claimed.form, undefined, 'Chest created a pursuer');
@@ -251,6 +246,7 @@ async function verifyRoute(page) {
 }
 
 async function verifySchedule(page) {
+  await forceRewardCategory(page, 'heal');
   // Walk from the real spawn, earn the first spin, and pass through a venue gate using only player input.
   await page.keyboard.down('ArrowLeft');
   const arrival = await page.evaluate(() => {
@@ -285,16 +281,16 @@ async function verifySchedule(page) {
   await page.evaluate(() => { Game.state.time = 1799.8; Game.state.coins = 5; advance(1, 50); });
   assert.equal(await page.evaluate(() => Game.state.phase), 'playing');
   await page.keyboard.press('b');
-  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins]), [2, 3]);
+  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins]), [2, 4]);
   await page.evaluate(() => advance(4));
   assert.deepEqual(await page.evaluate(() => [Game.state.time, Game.state.phase]), [1800, 'over']);
   await page.keyboard.press('b');
-  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins]), [2, 3], 'Result screen spent coins');
+  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins]), [2, 4], 'Result screen spent coins');
   assert.ok(await page.getByRole('button', { name: '再来一局' }).isVisible());
   await page.getByRole('button', { name: '再来一局' }).click();
   assert.deepEqual(await page.evaluate(() => {
     const s = Game.state;
-    return [s.stageId, s.story.sevens, s.story.area, s.story.pursuers.length, s.time, StoryJackpot.cost(s), s.lastSpin, s.spinUntil];
+    return [s.stageId, s.story.sevens, s.story.area, s.story.pursuers.length, s.time, RewardStrategy.cost(s), s.lastSpin, s.spinUntil];
   }), ['lucky7', 0, 'plaza', 0, 0, 1, null, 0]);
   await page.evaluate(() => { Game.state.coins = 1; });
   await page.keyboard.press('b');
@@ -317,6 +313,7 @@ async function verifyTouch(context, url) {
   page.on('requestfailed', r => errors.push(r.url() + ' ' + r.failure()?.errorText));
   await page.addInitScript(installGameClock);
   await admit(page, url, true);
+  await forceRewardCategory(page, 'heal');
   const [door, exit] = await page.evaluate(() => [StoryPark.venues.film.door, StoryPark.exit]);
   await page.evaluate(door => {
     const s = Game.state;
@@ -335,7 +332,7 @@ async function verifyTouch(context, url) {
   assert.deepEqual(await page.evaluate(() => [Game.spin(), Game.state.spins, Game.state.coins]), [null, 1, 2]);
   await page.evaluate(() => advance(16));
   await page.locator('#spin').tap();
-  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.lastSpin.cost]), [2, 0, 2]);
+  assert.deepEqual(await page.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.lastSpin.cost]), [2, 1, 1]);
   await interact(page, exit, 'plaza', true);
   assert.deepEqual(errors, []);
 }

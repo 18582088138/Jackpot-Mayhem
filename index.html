@@ -7,6 +7,7 @@
     <title>Jackpot Mayhem · 头奖狂潮</title>
     <link rel="icon" type="image/png" href="assets/ticket.png" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="reward-ui.css" />
     <link rel="stylesheet" href="admission.css" />
   </head>
   <body>
@@ -82,6 +83,7 @@
                 <div class="wave-pill">WAVE <b id="wave">01</b></div>
               </div>
               <div class="kills-pill" title="击败数"><i data-icon="skull"></i><b id="kills">0</b></div>
+              <div id="reward-hud" aria-label="武器和增益剩余时间"></div>
               <div id="story-status" hidden></div>
               <div class="world-caption"><i></i> <span id="scene-text">移动开始游园</span> <i></i></div>
               <div id="boss-bar" hidden><span></span><b></b></div>
@@ -136,14 +138,15 @@
             <div class="cabinet-body">
               <div id="story-case"></div>
               <div class="wallet">
-                <span><i data-icon="coin"></i> <span id="wallet-label">投币进度</span></span><strong><b id="coins">0</b><span id="wallet-cost"> / 5</span></strong>
+                <span><i data-icon="coin"></i> <span id="wallet-label">投币进度</span></span><strong><b id="coins">0</b><span id="wallet-cost"> 枚</span></strong>
               </div>
               <div class="coin-lamps" id="lamps"><i></i><i></i><i></i><i></i><i></i></div>
               <button id="spin" class="spin" aria-keyshortcuts="B" title="战斗中按 B 摇奖">
                 <i data-icon="lever"></i><span>摇奖</span><kbd aria-hidden="true">B</kbd>
               </button>
-              <div class="cab-note" id="spin-note">集满 5 枚硬币，摇取武器或属性</div>
+              <div class="cab-note" id="spin-note">上横线开放 · 投入 1 币摇奖</div>
               <div class="cab-note" id="story-effect" role="status" hidden></div>
+              <button id="open-reward-chest" class="open-reward" type="button" hidden>打开武器宝箱</button>
             </div>
           </section>
           <section class="loadout">
@@ -153,7 +156,7 @@
                 <small>LOADOUT</small>
                 <h2><button id="open-bag" title="查看背包 [V]" aria-keyshortcuts="V">武器背包 <kbd>V</kbd></button></h2>
               </div>
-              <span id="slots">01 / 04</span>
+              <span id="slots">01 / 09</span>
             </header>
             <div id="weapons"></div>
           </section>
@@ -224,10 +227,12 @@
     <script src="src/combat-art.js"></script>
     <script src="src/stages.js"></script>
     <script src="src/slot-odds.js"></script>
-    <script src="src/story-jackpot.js"></script>
+    <script src="src/reward-odds.js"></script>
+    <script src="src/reward-strategy.js"></script>
     <script src="src/story-run.js"></script>
     <script src="src/admission-art.js"></script>
     <script src="src/story-ui.js"></script>
+    <script src="src/reward-ui.js"></script>
     <script src="src/game.js"></script>
     <script src="src/ui.js"></script>
   </body>

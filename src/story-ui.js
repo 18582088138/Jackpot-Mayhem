@@ -1,14 +1,14 @@
 'use strict';
 window.StoryUI = (() => {
-  const payNames = ['上横线', '中横线', '下横线', '下降斜线', '上升斜线'];
-  const payColors = ['#ad493c', '#387964', '#795192', '#ad6c30', '#357993'];
+  const payNames = ['上横线', '中横线', '下横线'];
+  const payColors = ['#ad493c', '#387964', '#795192'];
   const stopTimes = [0.52, 0.70, 0.88];
   const beat = 0.15;
   const cellX = cell => 47 + cell % 3 * 81;
   const cellY = cell => 29 + Math.floor(cell / 3) * 46;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const ranks = ['经验补偿', '一线中奖', '双线连中', '三线连中', '四线连中', '五线头奖'];
-  const idleBoard = ['cards', 'heart', 'buff:haste', 'buff:power', 'orbit', 'heart', 'heart', 'buff:armor', 'cards'];
+  const ranks = ['摇奖中', '一线中奖', '双线连中', '三线头奖'];
+  const idleBoard = ['chest', 'heart', 'buff:haste', 'buff:power', 'xpTicket', 'heart', 'heart', 'buff:armor', 'chest'];
 
   const buffBadges = {
     haste: ['#eab750', 'M3 -13L-9 2H-1L-4 13 11 -4H3Z'],
@@ -25,16 +25,24 @@ window.StoryUI = (() => {
     };
   }
 
+  Art.symbols.chest = c => c.drawImage(StoryPrizes.tile('chest'), -32, -32, 64, 64);
+  Art.symbols.xpTicket = c => {
+    Art.path(c, 'M-22 -13H22V-5Q15 0 22 5V13H-22V5Q-15 0 -22 -5Z', '#63b9a0', '#37463c', 2.3);
+    Art.box(c, -14, -10, 28, 20, 2, null, '#ffedbc', 1);
+    Art.label(c, 'XP', 0, 1, 14, '#fff7db', '#375341');
+  };
+
   function symbolName(id) {
+    if (id === 'chest') return '武器宝箱';
+    if (id === 'xpTicket') return '经验券';
     if (id === 'heart') return '红心';
     if (id.startsWith('buff:')) return SlotOdds.buffs[id.slice(5)].name;
     return Catalog.weapons[id]?.name ?? id;
   }
   function lineSummary(sevens, result) {
-    const active = result?.activeLines ?? SlotOdds.enabledLines(sevens);
-    if (!result) return active.map(id => payNames[id]).join('、') + '开放';
-    return result.winningLines.length ? result.winningLines.map(id => payNames[id]).join('、') + '中奖' :
-      '全空 · 经验 +' + result.xp;
+    const active = result?.activeLines ?? RewardStrategy.enabledLines(sevens);
+    if (!result) return active.map(id => payNames[id]).join('、') + '开放' + (sevens === 3 ? ' · 新奖励效果 +50%' : '');
+    return result.winningLines.map(id => payNames[id]).join('、') + '中奖';
   }
   // The outgoing window, intervening faces and three final cells belong to the same
   // strip, so the pictured reward actually travels into view under braking.
@@ -65,9 +73,9 @@ window.StoryUI = (() => {
       const settled = stopTimes.filter(end => elapsed >= end).length;
       for (let i = stopped; i < settled; i++) Sound.play('reelStop', (i - 1) * .36, pitches[i]);
       if (settled === stopped && settled < 3 && teeth !== previousTeeth) Sound.play('reelTick', 0, 1 - settled * .10);
-      if (stopped < 3 && settled === 3 && !result.winningLines.length) Sound.play('reelMiss');
       const visible = litCount(result, elapsed);
       for (let n = lit + 1; n <= visible; n++) Sound.reelBeat(n, result.winningLines.length);
+      if (lit < 3 && visible === 3 && result.sevens === 3) Sound.play('reelWin');
       stopped = settled;
       previousTeeth = teeth;
       lit = visible;
@@ -112,7 +120,7 @@ window.StoryUI = (() => {
   }
   function drawBoard(canvas, sevens, result, elapsed = Infinity, strips, restingBoard = idleBoard) {
     const board = result?.board ?? restingBoard;
-    const active = result?.activeLines ?? SlotOdds.enabledLines(sevens);
+    const active = result?.activeLines ?? RewardStrategy.enabledLines(sevens);
     const rows = [0,1,2].filter(id => active.includes(id));
     const lit = litCount(result, elapsed);
     const shown = result?.winningLines.slice(0, lit) ?? [];
@@ -188,7 +196,7 @@ window.StoryUI = (() => {
         Art.line(c, segment, payColors[id], 2.3);
       }
     }
-    if (lit === 5) confetti(c, elapsed - stopTimes[2] - 4 * beat);
+    if (lit >= 3) confetti(c, elapsed - stopTimes[2] - 2 * beat);
     c.restore();
     canvas.dataset.stopped = stopTimes.filter(t => elapsed >= t).length;
     canvas.dataset.litLines = lit;

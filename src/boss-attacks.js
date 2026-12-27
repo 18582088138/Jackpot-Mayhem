@@ -205,7 +205,7 @@ window.BossAttacks = (() => {
   }
   function echo(s, item, strength, target) {
     const owner = { type: item.id, pattern: item.pattern, x: s.player.x, y: s.player.y,
-      skillDamage: strength * s.player.power, friendly: true, target };
+      skillDamage: strength * s.player.power * (1 + RewardStrategy.bonus(s, 'power')), friendly: true, target };
     cast(s, owner, target);
   }
   function beat(s, e, pos) {

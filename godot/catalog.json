@@ -21,7 +21,8 @@
     "survival": {
       "duration": 180,
       "coinChance": 0.29,
-      "spinCost": 5,
+      "coinChancePerSeven": 0.10,
+      "spinCost": 1,
       "bosses": [
         {
           "at": 46,
@@ -64,7 +65,7 @@
       ],
       "waveSeconds": 30,
       "victory": "surviveAndClear",
-      "weaponSlots": 4
+      "weaponSlots": 9
     }
   },
   "difficulties": {

@@ -52,8 +52,9 @@
     spinning = false;
   let spinInBag = false, previousSevens = -1, reelStrips, spinElapsed = 0, pocketTimer;
   const compactLayout = matchMedia('(max-width: 760px)');
-  const storyAvailable = () => typeof Game.storyAction === 'function' && !!window.StoryRun && !!window.SlotOdds && !!World.setStoryArea;
-  const spinCost = s => s.story ? StoryJackpot.cost(s) : Game.mode.spinCost;
+  const storyAvailable = () => typeof Game.storyAction === 'function' && !!window.StoryRun && !!window.RewardStrategy && !!World.setStoryArea;
+  const spinCost = s => RewardStrategy.cost(s);
+  const sevensHeld = s => s.story?.sevens ?? s.rewardStrategy?.sevens ?? 0;
   let screen = 'title', bookingOrigin = 'title';
   function switchScreen(next) {
     screen = next;
@@ -123,13 +124,17 @@
   const reelStops = StoryUI.stopTimes;
   function mountMachine(host, boardId, cost) {
     const machine = get('machine-template').content.firstElementChild.cloneNode(true);
-    machine.querySelector('canvas').id = boardId;
+    const board = machine.querySelector('canvas');
+    board.id = boardId;
+    board.onclick = () => { if (!spinning && RewardUI.pending(Game.state)) Game.openRewardChest(); };
     machine.querySelector('.price-plate b').textContent = cost;
     const lever = machine.querySelector('.story-lever');
     if (boardId === 'bag-board') {
       lever.dataset.act = 'draw';
-      lever.disabled = spinning || Game.state.coins < cost;
-      lever.setAttribute('aria-label', '投入 ' + cost + ' 币，拉动摇杆');
+      const pending = RewardUI.pending(Game.state);
+      lever.disabled = spinning || (!pending && Game.state.coins < cost);
+      lever.setAttribute('aria-label', pending ? '打开武器宝箱' : '投入 ' + cost + ' 币，拉动摇杆');
+      if (pending && !spinning) lever.querySelector('.lever-label').textContent = '开箱';
     } else {
       lever.setAttribute('aria-label', '使用侧栏摇杆');
       lever.onclick = spinDuringPlay;
@@ -139,7 +144,7 @@
   function updateReels() {
     const side = get('story-board');
     if (!side) return;
-    const sevens = Game.state.story?.sevens ?? 0;
+    const sevens = sevensHeld(Game.state);
     const result = spinning || prize?.sevens === sevens ? prize : null;
     const elapsed = spinning ? spinElapsed : Infinity;
     const teeth = StoryUI.drawBoard(side, sevens, result, elapsed, spinning ? reelStrips : undefined);
@@ -155,6 +160,7 @@
         if (!spinning) canvas.setAttribute('aria-label', side.getAttribute('aria-label'));
       }
       const cabinet = canvas.closest('.story-machine');
+      cabinet.classList.toggle('chest-ready', !spinning && RewardUI.pending(Game.state) > 0);
       cabinet.classList.toggle('turning', spinning && elapsed < reelStops[2]);
       cabinet.dataset.wins = count;
       const crown = cabinet.querySelector('.machine-crown b');
@@ -318,12 +324,19 @@
     get('story-case').querySelector('.price-plate b').textContent = cost;
     get('wallet-cost').textContent = s.story ? ' 枚' : ' / ' + cost;
     [...get('lamps').children].forEach((el, i) => el.classList.toggle('on', i < s.coins));
-    const ready = s.phase === 'playing' && !spinning && s.coins >= cost;
+    const pending = RewardUI.pending(s);
+    const ready = s.phase === 'playing' && !spinning && (pending > 0 || s.coins >= cost);
+    const chest = get('open-reward-chest');
+    chest.hidden = spinning || !pending;
+    chest.textContent = '打开武器宝箱（' + pending + '）';
+    chest.disabled = !ready;
+    RewardUI.renderEquipment(get('reward-hud'), s);
     get('spin').classList.toggle('ready', ready);
     get('touch-spin').classList.toggle('ready', ready);
-    get('spin').querySelector('span').textContent = spinning ? '摇奖中…' : '投入 ' + cost + ' 币 · 摇奖';
-    get('touch-spin').setAttribute('aria-label', '投入 ' + cost + ' 币摇奖');
-    get('spin-note').textContent = StoryUI.lineSummary(s.story?.sevens ?? 0);
+    const action = spinning ? '摇奖中…' : pending ? '打开武器宝箱' : '投入 ' + cost + ' 币 · 摇奖';
+    get('spin').querySelector('span').textContent = action;
+    get('touch-spin').setAttribute('aria-label', action);
+    get('spin-note').textContent = StoryUI.lineSummary(sevensHeld(s));
     get('level').textContent = s.level;
     healthHud(p);
     get('xp').textContent = s.xp + ' / ' + s.need;
@@ -478,7 +491,7 @@
     const s = Game.state;
     let out;
     if (type === 'bag') {
-      const cost = spinCost(s), sevens = s.story?.sevens ?? 0;
+      const cost = spinCost(s), sevens = sevensHeld(s);
       out = top('POCKET MACHINE', '口袋摇奖机') +
         '<p class="story-line-count">' + (s.story ? '幸运 7　' + sevens + ' / 3' : '三分钟测试机台') +
         '　·　' + StoryUI.lineSummary(sevens) + '</p><div id="bag-case"></div>' +
@@ -487,9 +500,9 @@
         const evolution = prize.rewards.find(reward => reward.fromLevel);
         if (evolution) {
           const forms = [evolution.fromLevel, evolution.toLevel].map(level =>
-            '<figure><canvas width="120" height="120" data-form-level="' + level + '" data-weapon="' + evolution.icon +
+            '<figure><canvas width="120" height="120" data-form-level="' + level + '" data-weapon="' + evolution.id +
             '" aria-hidden="true"></canvas><figcaption>Lv.' + level + ' · ' +
-            Art.weaponFinish(evolution.icon, level) + '</figcaption></figure>');
+            Art.weaponFinish(evolution.id, level) + '</figcaption></figure>');
           out += '<div class="prize-evolution">' + forms.join('<span aria-hidden="true">→</span>') + '</div>';
         }
         out += '<div class="prize-text" role="status"><b>' + StoryUI.ranks[prize.winningLines.length] + '</b>' +
@@ -498,20 +511,24 @@
             '<li>' + StoryUI.payNames[r.lineId] + ' · ' + r.name + '　' + r.detail + '</li>').join('') + '</ul>' :
             '<p>' + prize.detail + '</p>') + '</div>';
       }
-      out += (s.coins < cost ? '<p>还差 ' + (cost - s.coins) + ' 枚硬币</p>' : '') +
+      out += (!RewardUI.pending(s) && s.coins < cost ? '<p>还差 ' + (cost - s.coins) + ' 枚硬币</p>' : '') +
+        '<h3>武器背包</h3><div id="bag-equipment"></div>' +
         (spinning ? '' : prizeList(s)) + button('close', s.story ? '返回巡游' : '返回广场', false);
+    } else if (type === 'reward-choice') {
+      out = '<div id="reward-choice"></div>';
     } else if (type.startsWith('roster-')) {
       out = roster(Number(type.slice(7)));
     } else if (type === 'guide' && (screen === 'game' ? s.story : storyAvailable())) {
       out = top('FIELD MANUAL', '游园手册') +
         '<p>幸运 7 巡游限时 30 分钟。到门前按 E 或点互动按钮进馆。清退三批怪客、击败馆主，领取幸运 7 或宝箱。拿到幸运 7 的馆主会追逐你。集齐三枚后，回到广场中央拉杆挑战安可先生。</p>' +
         guideControls() +
-        '<p>正式机台首摇花 1 币，之后每次加 1 币。开局就能在顶排连出三同。相同武器或属性徽章三连就获得对应奖励，三颗红心回血。满血后多出的治疗会叠成彩色临时血条，受伤时先扣临时生命。第一枚幸运 7 开下排，第二枚开中排，第三枚开两条对角线。多条线命中逐条发奖。整盘全空时获得角色经验，点数等于本次投入金币乘以已开线数。</p>' +
-        (screen === 'game' ? '' : '<p>三分钟测试场使用独立的五币机台，撑到终场并击败三座设施即可通关。</p>') + button('close', guideFromPause ? '返回暂停菜单' : '返回');
+        '<p>开局只开上排。第一枚幸运 7 加开下排，第二枚加开中排，第三枚让新获得或强化的奖励效果提高 50%。一次摇奖花费 1 币加上已有幸运 7 数量。每条开启的横线独立发放武器宝箱、限时增益、红心或经验券。</p>' +
+        '<p>武器宝箱可在战斗中按 B 或点机台打开，选牌时暂停战斗。主武器永久保留，副武器到期降级，最低级到期后卸下。红心回复 30 点，溢出部分转为临时生命。经验券提供 2 点角色经验。</p>' +
+        (screen === 'game' ? '' : '<p>三分钟测试场独立保存试摇赔率，撑到终场并击败三座设施即可通关。</p>') + button('close', guideFromPause ? '返回暂停菜单' : '返回');
     } else if (type === 'guide') {
       out =
         top('FIELD MANUAL', '游园手册') +
-        '<p>当前为 3 分钟测试局。角子小子会自动向附近的怪客发牌，撑到终场并击败三座设施即可通关。每摇一次花费 5 币，冲刺冷却 2.8 秒。</p>' + guideControls() +
+        '<p>当前为 3 分钟测试局。角子小子会自动向附近的怪客发牌，撑到终场并击败三座设施即可通关。开局每摇花费 1 币，每个武器宝箱可按 B 打开并选择一件武器。冲刺冷却 2.8 秒。</p>' + guideControls() +
         '<p>靠近掉落物即可拾取。硬币同时积累经验和摇奖余额，花费硬币会保留经验。Boss 收招时脚下亮起青环，此时攻击多造成 25% 伤害。拾取专属纪念品后，武器命中、拾币或其他图鉴注明的动作可触发对应招式。</p>' +
         button('roster-0', '查看设施图鉴') + button('close', guideFromPause ? '返回暂停菜单' : screen === 'game' ? '返回广场' : '返回', false);
     } else if (type === 'pause') {
@@ -556,7 +573,19 @@
         button('stages', '重新选关', false) + button('title', '返回主菜单', false);
     }
     body.innerHTML = out;
-    if (type === 'bag') mountMachine(get('bag-case'), 'bag-board', spinCost(s));
+    if (type === 'bag') {
+      mountMachine(get('bag-case'), 'bag-board', spinCost(s));
+      RewardUI.renderEquipment(get('bag-equipment'), s, id => Game.removeRewardWeapon(id));
+    }
+    if (type === 'reward-choice') RewardUI.renderChoice(get('reward-choice'), s, (id, replace) => {
+      const before = prize?.xp ?? 0;
+      if (Game.chooseReward(id, replace)) {
+        updateReceipt();
+        updateReels();
+        if ((prize?.xp ?? 0) > before) experienceFeedback();
+      }
+    });
+    dialog.classList.toggle('reward-dialog', type === 'reward-choice');
     bindDialogShortcuts(type);
     dialog.classList.toggle('roster-dialog', type.startsWith('roster-'));
     dialog.scrollTop = 0;
@@ -583,6 +612,7 @@
     selected?.focus({ preventScroll: true });
   }
   function close() {
+    if (dialogType === 'reward-choice') return;
     if (spinning && spinInBag) {
       cancelAnimationFrame(spinAnimation);
       settleDraw(false);
@@ -606,27 +636,29 @@
     const origin = !pocket.hidden && compactLayout.matches ? pocket : get('story-board');
     StoryUI.experienceFeedback(origin, track);
   }
+  function updateReceipt() {
+    if (!prize) return;
+    const receipt = get('story-effect');
+    receipt.textContent = StoryUI.ranks[prize.winningLines.length] + ' · ' + prize.name + ' · 投入 ' + prize.cost + ' 币';
+    receipt.hidden = false;
+    receipt.title = prize.detail;
+  }
   function settleDraw(stayInBag) {
     spinning = false;
     spinInBag = false;
     if (stayInBag) show('bag');
-    const count = prize.winningLines.length;
-    const summary = count > 1 ? prize.detail : prize.name;
-    const receipt = get('story-effect');
-    receipt.textContent = StoryUI.ranks[count] + ' · ' + summary +
-      ' · 投入 ' + prize.cost + ' 币';
-    receipt.hidden = false;
-    receipt.title = prize.detail;
+    updateReceipt();
     updateReels();
     hud();
-    if (!stayInBag && !count) experienceFeedback();
+    if (!stayInBag && prize.xp > 0) experienceFeedback();
     if (!get('field-machine').hidden) {
-      get('field-machine').querySelector('span').textContent = summary;
+      get('field-machine').querySelector('span').textContent = prize.name;
       pocketTimer = setTimeout(() => { get('field-machine').hidden = true; }, 1600);
     }
   }
   function draw() {
     if (spinning) return;
+    if (RewardUI.pending(Game.state)) return Game.openRewardChest();
     const result = Game.drawPrize();
     if (result) animateSpin(result, true);
   }
@@ -662,14 +694,16 @@
   }
   function spinDuringPlay() {
     const s = Game.state;
-    if (screen !== 'game' || s?.phase !== 'playing' || dialog.open || s.time < s.spinUntil) return;
+    if (screen !== 'game' || s?.phase !== 'playing' || dialog.open || spinning || s.time < s.spinUntil) return;
     Sound.wake();
+    if (RewardUI.pending(s)) return Game.openRewardChest();
     const cost = spinCost(s);
     if (s.coins < cost) toast('还差 ' + (cost - s.coins) + ' 枚硬币');
     else Game.spin();
   }
   function openBag() {
-    if (screen === 'game' && Game.state?.phase === 'playing') Game.pause('bag');
+    const s = Game.state;
+    if (screen === 'game' && s?.phase === 'playing' && !spinning && s.time >= s.spinUntil) Game.pause('bag');
   }
   function restart(diff, stageId) {
     cancelAnimationFrame(spinAnimation);
@@ -702,7 +736,7 @@
     e.preventDefault();
     close();
   });
-  get('spin').onclick = get('touch-spin').onclick = spinDuringPlay;
+  get('spin').onclick = get('touch-spin').onclick = get('open-reward-chest').onclick = spinDuringPlay;
   get('open-bag').onclick = openBag;
   get('pause').onclick = () => {
     if (Game.state.phase === 'paused') close();
@@ -746,6 +780,11 @@
   ]);
   function dialogKey(e) {
     const code = e.code;
+    if (code === 'KeyB' && dialogType === 'bag' && RewardUI.pending(Game.state)) {
+      e.preventDefault();
+      if (!e.repeat) draw();
+      return;
+    }
     if (code === 'Escape' || (code === 'KeyP' && dialogType === 'pause') ||
         (['KeyH', 'Slash'].includes(code) && dialogType === 'guide')) {
       e.preventDefault();

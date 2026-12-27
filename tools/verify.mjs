@@ -73,14 +73,21 @@ async function verifyTestCourses(browser) {
   await page.evaluate(() => advance(20));
   assert.equal(await page.evaluate(() => Game.state.time), pausedAt);
   await page.keyboard.press('Escape');
-  await verifyDirectSpin(page, 5, 5);
+  await verifyDirectSpin(page, 1);
   // A seeded player uses ordinary movement, dash and earned coins throughout the run.
   const outcome = await page.evaluate(() => {
     Game.reset();
     Game.begin();
-    for (let tick = 0; tick < 2700 && Game.state.phase === 'playing'; tick++) {
+    for (let tick = 0; tick < 2700 && !['over', 'won'].includes(Game.state.phase); tick++) {
       const s = Game.state,
         p = s.player;
+      const offer = RewardStrategy.offer(s);
+      if (offer && s.time >= s.spinUntil) {
+        if (s.phase === 'playing') Game.openRewardChest();
+        const id = offer.choices.find(id => s.weapons[id]) ?? offer.choices[0];
+        const replace = Object.keys(s.weapons).find(held => held !== s.rewardStrategy.primary);
+        if (!Game.chooseReward(id, replace)) throw Error('Could not claim the weapon chest');
+      }
       const nearby = s.enemies
         .filter((e) => !e.dead)
         .map((e) => ({ e, d: Math.hypot(e.x - p.x, e.y - p.y) }))
@@ -126,7 +133,7 @@ async function verifyTestCourses(browser) {
       }
       Game.held.x = dx;
       Game.held.y = dy;
-      if (s.coins >= 5) Game.spin();
+      if (s.coins >= RewardStrategy.cost(s)) Game.spin();
       advance();
     }
     const s = Game.state;

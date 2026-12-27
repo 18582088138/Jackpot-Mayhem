@@ -1,0 +1,45 @@
+.reward-cards, .weapon-rack { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.reward-card, .equipment-slot { min-width:0; color:#433827; border:1px solid #ae9870; background:#f9eccb; border-radius:6px; }
+.reward-card { display:flex; flex-direction:column; align-items:center; gap:5px; padding:9px; text-align:center; cursor:pointer; box-shadow:0 3px #ac9368; }
+.reward-card:is(:hover,:focus-visible,[aria-pressed=true]) { border-color:#286457; background:#f9f5d8; outline:2px solid #4b8976; }
+.reward-card canvas { display:block; width:min(88px,90%); height:auto; }
+.reward-card strong { font-size:16px; }
+.reward-card span { color:#875025; font-size:12px; font-weight:bold; }
+.reward-card small { flex:1; font-size:12px; line-height:1.45; }
+.reward-card b { color:#35634e; font-size:12px; }
+.choice-count, .reward-exchange p { margin:5px 0 12px; color:#685941; font-size:13px; }
+.reward-exchange:not(:empty) { margin-top:16px; padding-top:10px; border-top:1px dashed #a7946e; }
+.replacement-list { display:flex; flex-wrap:wrap; gap:6px; }
+.replacement-list button, .equipment-slot button, .open-reward { padding:4px 8px; border:1px solid #a68955; border-radius:4px; background:#f4dfac; color:#493c2d; cursor:pointer; font-weight:bold; }
+.equipment-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:5px 2px; text-align:center; font-size:12px; line-height:1.45; }
+.equipment-slot canvas { width:41px; height:41px; }
+.equipment-slot small { font-variant-numeric:tabular-nums; }
+.equipment-slot button { font-size:11px; margin-top:4px; }
+.equipment-slot.vacant { border-style:dashed; min-height:72px; background:#eee5d1; color:#82765e; }
+.rack-buffs { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.rack-buffs .equipment-slot { padding:4px 9px; background:#dce8d4; border-color:#91a485; }
+.held-icons { display:flex; gap:2px; flex-wrap:wrap; }
+.held-icons .equipment-slot { position:relative; background:#293531ed; border-color:#8c9274; color:#fff4d2; padding:1px 2px; width:35px; border-radius:3px; }
+.held-icons .equipment-slot canvas { width:23px; height:23px; }
+.held-icons .equipment-level, .held-icons .equipment-slot small { font-size:9px; line-height:11px; white-space:nowrap; }
+.buff-icons .equipment-slot { background:#314f46ee; }
+.buff-icons:not(:empty) { margin-top:2px; }
+#reward-hud { position:absolute; z-index:1; top:44px; left:8px; width:min(41%,335px); pointer-events:none; }
+.reward-dialog { width:min(650px,95vw); max-height:90vh; overflow:auto; border:2px solid #79623d; border-radius:10px; padding:20px; background:#fff1d4; color:#433827; }
+.reward-dialog::backdrop { background:#17231fbd; }
+@media(max-width:520px) {
+  .reward-cards, .weapon-rack { gap:4px; }
+  .reward-card { padding:6px 4px; }
+  .reward-card strong { font-size:13px; }
+  .reward-card small { font-size:11px; }
+  #reward-hud { top:35px; left:5px; width:42%; }
+  .held-icons .equipment-slot { width:22px; padding:0; }
+  .held-icons .equipment-slot canvas { width:16px; height:16px; }
+  .held-icons .equipment-level, .held-icons .equipment-slot small { font-size:7px; line-height:8px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .reward-card { animation: reward-open .2s ease-out both; }
+  .reward-card:nth-child(2) { animation-delay:.04s; }
+  .reward-card:nth-child(3) { animation-delay:.08s; }
+  @keyframes reward-open { from { transform: translateY(7px) rotate(-2deg); opacity:.4; } }
+}

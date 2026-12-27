@@ -1,84 +1,43 @@
 import assert from 'node:assert/strict';
-import { verifyDirectSpin } from './verify-spin.mjs';
-
-async function forceCategory(page, kind) {
-  await page.evaluate(kind => {
-    const config = SlotOdds.defaults();
-    for (const key of Object.keys(config.rates)) config.rates[key] = key === kind ? 100 : 0;
-    for (const key of Object.keys(config.weapons)) config.weapons[key] = Number(key === 'cards');
-    for (const key of Object.keys(config.buffs)) config.buffs[key] = Number(key === 'power');
-    SlotOdds.save('story', config);
-  }, kind);
-}
-
-async function verifyStacking(page) {
-  const checked = await page.evaluate(() => {
-    const source = Game.state;
-    const fresh = () => ({
-      ...source, story: { ...source.story, sevens: 3 }, weapons: { cards: 4 }, cooldowns: {},
-      player: { ...source.player, bonus: { ...source.player.bonus } }, coins: 1, spins: 0,
-    });
-    const config = SlotOdds.defaults();
-    config.rates = { weapon: 0, buff: 100, heal: 0, miss: 0 };
-    const stat = (player, id) => ({
-      power: player.power, haste: player.haste, range: player.attackRange, speed: player.speed, armor: player.bonus.armor,
-    })[id];
-    const increases = {};
-    for (const id of Object.keys(config.buffs)) {
-      for (const key of Object.keys(config.buffs)) config.buffs[key] = Number(key === id);
-      SlotOdds.save('story', config);
-      const state = fresh(), before = stat(state.player, id);
-      const spin = StoryJackpot.draw(state);
-      if (spin.rewards.some(r => r.icon !== 'buff:' + id)) throw Error('Wrong buff icon for ' + id);
-      increases[id] = Number((stat(state.player, id) - before).toFixed(2));
-    }
-    config.rates = { weapon: 100, buff: 0, heal: 0, miss: 0 };
-    for (const key of Object.keys(config.weapons)) config.weapons[key] = Number(key === 'cards');
-    SlotOdds.save('story', config);
-    const state = fresh();
-    const spin = StoryJackpot.draw(state);
-    return { increases, level: state.weapons.cards, overflowing: spin.rewards.filter(r => r.convertedFrom === 'cards').length };
-  });
-  assert.deepEqual(checked, { increases: { haste: .5, range: 60, speed: 60, power: 1, armor: 5 }, level: 6, overflowing: 3 });
-}
+import { forceRewardCategory, verifyDirectSpin } from './verify-spin.mjs';
 
 export async function verifyMachine(page) {
   await page.evaluate(() => {
     const s = Game.state;
-    Object.assign(s, { enemies: [], drops: [], spawnIn: 999, coins: 21 });
+    Object.assign(s, { enemies: [], drops: [], spawnIn: 999, coins: 40 });
     s.player.hp = 1;
   });
-  const snapshot = () => page.evaluate(() => {
-    const s = Game.state;
-    return { phase: s.phase, modal: document.querySelector('dialog').open, result: s.lastSpin,
-      spins: s.spins, coins: s.coins, hp: s.player.hp, tempHp: s.player.tempHp, level: s.level,
-      xp: s.xp, need: s.need, totalCoins: s.totalCoins, cards: s.weapons.cards, power: s.player.power };
-  });
-  // All four categories at the opening, followed by two extreme five-line boards.
-  const categories = ['heal', 'weapon', 'buff', 'miss', 'heal', 'miss'];
-  for (const [i, category] of categories.entries()) {
-    const price = i + 1, sevens = i >= 4 ? 3 : 0, count = sevens ? 5 : 1;
+  // Drive every category from B; the price follows sevens rather than the draw counter.
+  for (const [sevens, kind] of [[0,'heal'], [0,'xp'], [1,'heal'], [2,'buff'], [3,'heal'], [3,'xp'], [3,'weapon']]) {
     await page.evaluate(n => { Game.state.story.sevens = n; }, sevens);
-    await forceCategory(page, category);
-    const before = await snapshot();
+    await forceRewardCategory(page, kind);
+    const before = await page.evaluate(() => {
+      const s = Game.state;
+      return { coins: s.coins, spins: s.spins, level: s.level, xp: s.xp, need: s.need,
+        health: s.player.hp + s.player.tempHp, power: s.player.power };
+    });
     await page.keyboard.press('b');
-    const after = await snapshot();
-    assert.deepEqual([after.phase, after.modal, after.spins, after.coins, after.result.cost],
-      ['playing', false, price, before.coins - price, price]);
-    assert.equal(after.result.winningLines.length, category === 'miss' ? 0 : count);
-    assert.equal(after.totalCoins, before.totalCoins);
-    if (category === 'miss') {
-      assert.equal(after.result.xp, price * count);
-      let xp = before.xp + price * count, need = before.need, level = before.level;
+    const after = await page.evaluate(() => {
+      const s = Game.state;
+      return { result: s.lastSpin, phase: s.phase, coins: s.coins, spins: s.spins, level: s.level, xp: s.xp,
+        health: s.player.hp + s.player.tempHp, power: s.player.power, buff: RewardStrategy.bonus(s, 'power') };
+    });
+    const lines = [[0], [0,2], [0,2,1], [0,2,1]][sevens], price = 1 + sevens;
+    assert.deepEqual([after.phase, after.coins, after.spins, after.result.cost], ['playing', before.coins - price, before.spins + 1, price]);
+    assert.deepEqual(after.result.activeLines, lines);
+    assert.deepEqual(after.result.rewards.map(r => r.kind), lines.map(() => kind));
+    const icon = { heal: 'heart', xp: 'xpTicket', weapon: 'chest', buff: 'buff:power' }[kind];
+    for (const line of lines) assert.deepEqual(after.result.board.slice(line * 3, line * 3 + 3), [icon, icon, icon]);
+    if (kind === 'xp') {
+      const amount = lines.length * (sevens === 3 ? 3 : 2);
+      let xp = before.xp + amount, level = before.level, need = before.need;
       while (xp >= need) { xp -= need; level++; need = 4 + level * 2; }
-      assert.deepEqual([after.level, after.xp], [level, xp]);
-    } else {
-      assert.equal(after.result.rewards.length, count);
-      assert.equal(after.xp, before.xp);
-      assert.equal(after.level, before.level);
-      assert.equal(after.cards - before.cards, category === 'weapon' ? count : 0);
-      assert.equal(after.hp + after.tempHp - before.hp - before.tempHp, category === 'heal' ? 30 * count : 0);
-      assert.equal(after.power, before.power + (category === 'buff' ? .2 : 0));
+      assert.deepEqual([after.result.xp, after.xp, after.level], [amount, xp, level]);
+    } else if (kind === 'heal') {
+      assert.equal(after.health - before.health, lines.length * (sevens === 3 ? 45 : 30));
+    } else if (kind === 'buff') {
+      assert.equal(after.power, before.power);
+      assert.ok(Math.abs(after.buff - .3) < 1e-8);
     }
     const motion = await page.evaluate(() => {
       const canvas = document.querySelector('#story-board'), stops = new Set(), lit = new Set();
@@ -87,28 +46,33 @@ export async function verifyMachine(page) {
         stops.add(Number(canvas.dataset.stopped));
         lit.add(Number(canvas.dataset.litLines));
       }
-      return { stops: [...stops], lit: [...lit], label: canvas.getAttribute('aria-label') };
+      return { stops: [...stops], lit: [...lit] };
     });
-    assert.deepEqual(motion.stops, [0, 1, 2, 3], 'Live reels stop one at a time');
-    assert.deepEqual(motion.lit, Array.from({ length: after.result.winningLines.length + 1 }, (_, n) => n));
-    if (category === 'miss') assert.match(motion.label, new RegExp('经验 \\+' + price * count));
-    if (category === 'heal') assert.match(motion.label, /红心、红心、红心/);
+    assert.deepEqual(motion.stops, [0, 1, 2, 3]);
+    assert.deepEqual(motion.lit, Array.from({ length: lines.length + 1 }, (_, i) => i));
+    if (kind === 'weapon') {
+      await page.keyboard.press('b');
+      const paused = await page.evaluate(() => {
+        const s = Game.state, at = s.time;
+        advance(12);
+        return [s.pauseKind, s.time === at, s.coins];
+      });
+      assert.deepEqual(paused, ['reward-choice', true, after.coins]);
+      for (const expected of [2,3,4]) {
+        const card = page.locator('#reward-choice [data-choice="cards"]');
+        assert.equal(await card.count(), 1);
+        await card.click();
+        assert.equal(await page.evaluate(() => Game.state.weapons.cards), expected);
+      }
+      assert.deepEqual(await page.evaluate(() => {
+        const s = Game.state;
+        return [s.rewardStrategy.primary, s.rewardStrategy.weaponMultipliers.cards, s.rewardStrategy.weaponTimers.cards ?? null, s.phase];
+      }), ['cards', 1.5, null, 'playing']);
+    }
   }
-  // Multi-line wins for the same weapon must advance one level for each match.
-  await forceCategory(page, 'weapon');
-  const levels = await page.evaluate(() => {
-    const s = Game.state;
-    s.weapons = { cards: 1 };
-    s.coins = 7;
-    const result = Game.spin();
-    advance(40);
-    return [s.weapons.cards, result.winningLines.length, s.coins];
-  });
-  assert.deepEqual(levels, [6, 5, 0]);
-  await verifyStacking(page);
-  await page.evaluate(() => { SlotOdds.save('story', SlotOdds.defaults()); });
-  await verifyDirectSpin(page, 8, 9);
-  console.log('Live machine: opening rewards, 5-line payout and XP, ordered reel stops and payline reveals.');
+  await verifyDirectSpin(page, 4);
+  await page.evaluate(() => RewardOdds.save('story', RewardOdds.defaults()));
+  console.log('Live machine: tier prices, horizontal line payouts, timed buffs and sequential weapon chests.');
 }
 
 export async function verifyTemporaryHealth(page) {
@@ -122,7 +86,7 @@ export async function verifyTemporaryHealth(page) {
     return [p.hp, p.maxHp, p.tempHp];
   });
   const heart = async () => {
-    await forceCategory(page, 'heal');
+    await forceRewardCategory(page, 'heal');
     await page.keyboard.press('b');
     await page.evaluate(() => advance(32));
   };

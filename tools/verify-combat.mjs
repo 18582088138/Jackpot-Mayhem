@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { forceRewardCategory } from './verify-spin.mjs';
 
 export async function verifyCombat(page, browser) {
   await page.evaluate(() => Game.reset());
@@ -76,13 +77,14 @@ export async function verifyCombat(page, browser) {
     await mobile.evaluate(() => {
       Object.assign(Game.state, { enemies: [], drops: [], coins: 10, spawnIn: 999 });
     });
+    await forceRewardCategory(mobile, 'heal');
     await mobile.keyboard.press('b');
     assert.deepEqual(await mobile.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.phase,
-      document.querySelector('dialog').open]), [1, 5, 'playing', false]);
+      document.querySelector('dialog').open]), [1, 9, 'playing', false]);
     await mobile.waitForFunction(() => Game.state.time > Game.state.spinUntil + 0.2);
     await mobile.locator('#touch-spin').tap();
     assert.deepEqual(await mobile.evaluate(() => [Game.state.spins, Game.state.coins, Game.state.phase,
-      document.querySelector('dialog').open]), [2, 0, 'playing', false]);
+      document.querySelector('dialog').open]), [2, 8, 'playing', false]);
     const field = mobile.locator('#viewport');
     assert.ok(await mobile.locator('#story-action').isHidden());
     const dash = mobile.getByRole('button', { name: '冲刺', exact: true });

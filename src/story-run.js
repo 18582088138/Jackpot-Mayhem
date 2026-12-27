@@ -237,8 +237,9 @@ window.StoryRun = (() => {
     e.waitingAt = null;
     s.story.pursuers.push(e);
     Sound.play('luckySeven');
-    api.notify('toast', '幸运 7 × ' + s.story.sevens + ' · ' + v.pursuerName + '开始追逐' +
-      (s.story.sevens === 3 ? ' · 中央摇杆已解锁' : ''));
+    const perk = ['下排开启', '中排开启', '中奖效果 +50%，中央摇杆已解锁'][s.story.sevens - 1];
+    api.notify('toast', '幸运 7 × ' + s.story.sevens + ' · ' + perk + ' · 普通怪掉币率 ' +
+      Math.round(RewardStrategy.coinChance(s) * 100) + '% · ' + v.pursuerName + '开始追逐');
   }
   return { create, action, prompt: s => nearby(s)?.text || '', tick, defeated, collect, stall, rewinding };
 })();

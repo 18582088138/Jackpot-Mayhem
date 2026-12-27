@@ -187,6 +187,7 @@ window.Game = (() => {
       cooldowns: {},
       best: 0,
     };
+    RewardStrategy.init(s);
     try {
       s.best = Number(localStorage.getItem(story ? 'jackpot.story.best' : 'jackpot.best') || 0);
     } catch (e) {}
@@ -235,6 +236,7 @@ window.Game = (() => {
   }
   function pause(kind = 'pause') {
     if (['over', 'won'].includes(s.phase)) return;
+    if (s.phase === 'paused' && s.pauseKind === 'reward-choice' && kind !== 'reward-choice') return;
     if (s.phase !== 'paused') s.resumeTo = s.phase;
     s.phase = 'paused';
     s.pauseKind = kind;
@@ -248,6 +250,7 @@ window.Game = (() => {
   }
   function resume() {
     if (s.phase !== 'paused') return;
+    if (s.pauseKind === 'reward-choice' && s.rewardStrategy.pending.length) return;
     s.phase = s.resumeTo;
     s.pauseKind = null;
     Sound.setScene(s);
@@ -415,7 +418,7 @@ window.Game = (() => {
       for (let i = 0; i < 5; i++)
         drop('coin', e.x + (Math.random() - 0.5) * 48, e.y + (Math.random() - 0.5) * 35);
       notify('toast', cfg.enemies[e.type].name + '已击破 · ' + cfg.enemies[e.type].relic);
-    } else if (Math.random() < mode.coinChance + s.player.bonus.coinChance) drop('coin', e.x, e.y);
+    } else if (Math.random() < RewardStrategy.coinChance(s)) drop('coin', e.x, e.y);
     hudDirty = true;
   }
   function relicStrike(e, h) {
@@ -426,7 +429,7 @@ window.Game = (() => {
   function hurt(n, source) {
     const p = s.player;
     if (p.invul > 0 || p.dash > 0) return;
-    n = Math.max(1, n - p.bonus.armor);
+    n = Math.max(1, (n - p.bonus.armor) * (1 - RewardStrategy.bonus(s, 'armor')));
     const healthBefore = p.hp, tempBefore = p.tempHp;
     Progression.takeDamage(p, n);
     p.invul = 0.85 + p.bonus.grace;
@@ -485,38 +488,68 @@ window.Game = (() => {
         Object.assign(existing, { x: p.x + 19, y: p.y - 37, life: 0.73 });
       } else float(p.x + 19, p.y - 37, '+' + s.coinRun, '#ffe475').coin = true;
       if (Progression.gainExperience(s, 1 + p.bonus.coinXp)) announceLevelUp();
-      else if (s.coins === (s.story ? StoryJackpot.cost(s) : mode.spinCost)) notify('toast', '硬币已集满 · 按 B 摇奖');
+      else if (s.coins === RewardStrategy.cost(s)) notify('toast', '硬币已集满 · 按 B 摇奖');
     }
     d.dead = true;
     hudDirty = true;
   }
   function prizePool() {
-    return StoryJackpot.pool(s);
+    const config = RewardOdds.load(s.story ? 'story' : 'test');
+    const available = Object.keys(RewardStrategy.weaponWeights(s, config));
+    return { newWeapons: available.filter(id => !s.weapons[id]), upgrades: available.filter(id => s.weapons[id]) };
   }
-  // Game.spin() is the keyboard/touch entry. A successful draw emits 'spin'
-  // with the reward after publishing lastSpin and spinUntil (simulation seconds).
+  function buySpin() {
+    if (s.rewardStrategy.pending.length) return null;
+    const reward = RewardStrategy.draw(s, RewardOdds.load(s.story ? 'story' : 'test'));
+    if (reward) {
+      s.lastSpin = reward;
+      Sound.play('spin');
+      if (reward.levelsGained) announceLevelUp();
+    }
+    return reward;
+  }
   function spin() {
     if (s?.phase !== 'playing' || s.time < s.spinUntil) return null;
-    const reward = StoryJackpot.draw(s);
+    const reward = buySpin();
     if (!reward) return null;
     s.spinUntil = s.time + reward.duration;
-    s.lastSpin = reward;
-    Sound.play('spin');
     notify('spin', reward);
-    if (reward.levelsGained) announceLevelUp();
     notify('hud');
     return reward;
   }
-  // Legacy bag simulations can settle successive purchases with the clock paused.
   function drawPrize() {
     if (s?.phase !== 'paused' || s.pauseKind !== 'bag' || s.time < s.spinUntil) return null;
-    const reward = StoryJackpot.draw(s);
-    if (reward) {
-      Sound.play('spin');
-      if (reward.levelsGained) announceLevelUp();
-      notify('hud');
-    }
+    const reward = buySpin();
+    if (reward) notify('hud');
     return reward;
+  }
+  function openRewardChest() {
+    const inBag = s?.phase === 'paused' && s.pauseKind === 'bag';
+    if ((!inBag && s?.phase !== 'playing') || s.time < s.spinUntil || !RewardStrategy.offer(s)) return false;
+    s.returnRewardToBag = inBag;
+    pause('reward-choice');
+    return true;
+  }
+  function chooseReward(id, replaceId) {
+    if (s?.phase !== 'paused' || s.pauseKind !== 'reward-choice') return false;
+    const level = s.level;
+    if (!RewardStrategy.choose(s, id, replaceId)) return false;
+    if (s.level > level) announceLevelUp();
+    Sound.play('reward');
+    if (s.rewardStrategy.pending.length) notify('dialog', 'reward-choice');
+    else if (s.returnRewardToBag) {
+      s.returnRewardToBag = false;
+      s.pauseKind = 'bag';
+      notify('dialog', 'bag');
+    } else resume();
+    notify('hud');
+    return true;
+  }
+  function removeRewardWeapon(id) {
+    if (s?.phase !== 'paused' || s.pauseKind !== 'bag' || !RewardStrategy.remove(s, id)) return false;
+    notify('dialog', 'bag');
+    notify('hud');
+    return true;
   }
   function direction() {
     let x =
@@ -558,12 +591,27 @@ window.Game = (() => {
     pulseAt(p.x, p.y - 22, 0.8);
     notify('hud');
   }
+  function attackPower() {
+    return s.player.power * (1 + RewardStrategy.bonus(s, 'power'));
+  }
+  function attackSpeed() {
+    return s.player.haste * (1 + RewardStrategy.bonus(s, 'haste'));
+  }
+  function rangeScale() {
+    return 1 + RewardStrategy.bonus(s, 'range');
+  }
+  function weaponStats(id, level) {
+    const base = Progression.weapon(id, level);
+    const multiplier = s.rewardStrategy?.weaponMultipliers[id] ?? 1;
+    return multiplier === 1 ? base : { ...base, damage: base.damage * multiplier };
+  }
   function projectile(id, stats, e, offset = 0) {
     const p = s.player,
       a = Math.atan2(e.y - p.y, e.x - p.x) + offset,
       lob = stats.style === 'blast',
       speed = stats.speed,
-      flight = lob ? Math.min(0.92 + p.attackRange / speed, dist(p, e) / speed) : 1.65 + p.attackRange / speed;
+      range = rangeScale(),
+      flight = lob ? Math.min((0.92 + p.attackRange / speed) * range, dist(p, e) / speed) : (1.65 + p.attackRange / speed) * range;
     s.shots.push({
       id,
       level: stats.level,
@@ -572,14 +620,14 @@ window.Game = (() => {
       vx: Math.cos(a) * speed,
       vy: Math.sin(a) * speed,
       lob,
-      turnAt: stats.style === 'return' ? (stats.reach + p.attackRange) / speed : 0,
+      turnAt: stats.style === 'return' ? (stats.reach + p.attackRange) * range / speed : 0,
       returning: false,
       hitRadius: stats.hitRadius ?? 8,
       flight,
       life: flight,
       age: 0,
       rot: a,
-      power: stats.damage * p.power,
+      power: stats.damage * attackPower(),
       pierce: (stats.pierce ?? 1) + (id === 'cards' ? p.bonus.pierce : 0),
       hit: new Set(),
     });
@@ -600,14 +648,14 @@ window.Game = (() => {
     const p = s.player,
       orbits = [];
     for (const [id, level] of Object.entries(s.weapons)) {
-      const stats = Progression.weapon(id, level);
+      const stats = weaponStats(id, level);
       if (stats.style !== 'orbit') continue;
-      const count = stats.count, radius = stats.radius + p.attackRange;
+      const count = stats.count, radius = (stats.radius + p.attackRange) * rangeScale();
       for (let i = 0; i < count; i++) {
         const angle = s.time * stats.rate + (i * Math.PI * 2) / count;
         orbits.push({
           id,
-          level, cooldown: stats.cooldown, power: stats.damage * p.power,
+          level, cooldown: stats.cooldown, power: stats.damage * attackPower(),
           tangent: Math.atan2(Math.cos(angle) * (radius - 14) * stats.rate, -Math.sin(angle) * radius * stats.rate),
           x: p.x + Math.cos(angle) * radius,
           y: p.y - 14 + Math.sin(angle) * (radius - 14),
@@ -616,7 +664,7 @@ window.Game = (() => {
     }
     for (let i = 0; i < p.bonus.orbit; i++) {
       const angle = -s.time * 2.7 + i * Math.PI * 2 / p.bonus.orbit;
-      orbits.push({ id: 'orbit', level: 1, cooldown: cfg.weapons.orbit.cooldown, power: cfg.weapons.orbit.damage * p.power,
+      orbits.push({ id: 'orbit', level: 1, cooldown: cfg.weapons.orbit.cooldown, power: cfg.weapons.orbit.damage * attackPower(),
         tangent: Math.atan2(-Math.cos(angle) * 68, Math.sin(angle) * 88),
         x: p.x + Math.cos(angle) * 88, y: p.y - 14 + Math.sin(angle) * 68 });
     }
@@ -627,12 +675,12 @@ window.Game = (() => {
     let origin = s.player;
     const hits = stats.targets;
     for (let i = 0; target && i < hits; i++) {
-      if (i && dist(origin, target) > stats.jump + s.player.attackRange) break;
+      if (i && dist(origin, target) > (stats.jump + s.player.attackRange) * rangeScale()) break;
       visited.add(target.id);
       s.fx.push({ kind: 'arc', x: origin.x, y: origin.y - 20, toX: target.x,
         toY: target.y - 20, life: 0.24, color, level: stats.level, hop: i });
       const length = dist(origin, target) || 1;
-      damage(target, stats.damage * s.player.power,
+      damage(target, stats.damage * attackPower(),
         (target.x - origin.x) / length * 45, (target.y - origin.y) / length * 45, 'chain', color);
       origin = target;
       target = nearest(origin.x, origin.y, visited);
@@ -651,9 +699,9 @@ window.Game = (() => {
         const showWindup = previousCd > 0.11 && remaining <= 0.11;
         if (!showWindup || def.style === 'chain' || def.style === 'nova') continue;
       }
-      const stats = Progression.weapon(id, l);
+      const stats = weaponStats(id, l);
       const target = nearest(p.x, p.y);
-      if (!target || dist(target, p) > stats.range + p.attackRange) continue;
+      if (!target || dist(target, p) > (stats.range + p.attackRange) * rangeScale()) continue;
       const aim = Math.atan2(target.y - p.y, target.x - p.x);
       if (remaining > 0) {
         s.fx.push({ kind: 'windup', weapon: id, level: l, angle: aim, life: remaining });
@@ -669,7 +717,7 @@ window.Game = (() => {
         s.fx.push({ kind: 'cast', weapon: id, level: l, slot, facing: slot % 2 ? -p.face : p.face, life: 0.42 });
       }
       if (def.style === 'nova') {
-        impact(p.x, p.y - 14, stats.radius + p.bonus.area + p.attackRange, stats.damage * p.power, def.color ?? '#edc15d', l, 'nova');
+        impact(p.x, p.y - 14, (stats.radius + p.bonus.area + p.attackRange) * rangeScale(), stats.damage * attackPower(), def.color ?? '#edc15d', l, 'nova');
       } else if (def.style === 'chain') {
         chain(stats, def.color, target);
       } else {
@@ -684,7 +732,7 @@ window.Game = (() => {
         }
         if (id === 'cards' && p.bonus.extraCard) projectile(id, stats, target, l >= 5 ? 0.27 : -0.14);
       }
-      s.cooldowns[id] = stats.cooldown / p.haste;
+      s.cooldowns[id] = stats.cooldown / attackSpeed();
     }
     const orbit = orbs();
     if (orbit.length)
@@ -695,7 +743,7 @@ window.Game = (() => {
           if (Math.hypot(e.x - o.x, e.y - 17 - o.y) < e.r + 12) {
             damage(e, o.power, Math.cos(o.tangent) * 70, Math.sin(o.tangent) * 70, 'orbit');
             e.orbitHits ??= {};
-            e.orbitHits[o.id] = s.time + o.cooldown / p.haste;
+            e.orbitHits[o.id] = s.time + o.cooldown / attackSpeed();
           }
         }
       }
@@ -710,7 +758,7 @@ window.Game = (() => {
           b.life = 3;
         }
         const dx = p.x - b.x, dy = p.y - 22 - b.y, d = Math.hypot(dx, dy);
-        const speed = Progression.weapon(b.id, b.level).speed + p.speed;
+        const speed = Progression.weapon(b.id, b.level).speed + p.speed * (1 + RewardStrategy.bonus(s, 'speed'));
         if (d <= speed * dt) {
           b.life = 0;
           continue;
@@ -723,7 +771,7 @@ window.Game = (() => {
       b.rot += dt * 8;
       if (b.lob) {
         if (b.life <= 0) {
-          const radius = Progression.weapon(b.id, b.level).radius + p.bonus.area + p.attackRange;
+          const radius = (Progression.weapon(b.id, b.level).radius + p.bonus.area + p.attackRange) * rangeScale();
           impact(b.x, b.y, radius, b.power, def.color ?? '#e8a56c', b.level);
         }
         continue;
@@ -746,6 +794,7 @@ window.Game = (() => {
     if (s.phase !== 'playing') return;
     const p = s.player;
     s.time += dt;
+    RewardStrategy.tick(s, dt);
     if (s.story && s.time >= mode.duration) {
       s.time = mode.duration;
       finish(false);
@@ -780,7 +829,7 @@ window.Game = (() => {
         s.ghosts.push({ x: oldX, y: oldY, face: p.face, life: 0.21 });
       p.step += dt * 15;
     } else {
-      const speed = p.speed * (p.slow ? 0.6 : 1);
+      const speed = p.speed * (1 + RewardStrategy.bonus(s, 'speed')) * (p.slow ? 0.6 : 1);
       p.x += dx * speed * dt;
       p.y += dy * speed * dt;
       p.step += dt * (dx || dy ? 12 : 2);
@@ -798,7 +847,7 @@ window.Game = (() => {
           ratio = limit(((e.x - oldX) * lx + (e.y - oldY) * ly) / (lx * lx + ly * ly || 1), 0, 1);
         if (Math.hypot(e.x - oldX - lx * ratio, e.y - oldY - ly * ratio) < e.r + 19) {
           p.dashHit.add(e.id);
-          damage(e, (42 + p.bonus.dashDamage) * p.power, p.dx * 195, p.dy * 195, 'dash');
+          damage(e, (42 + p.bonus.dashDamage) * attackPower(), p.dx * 195, p.dy * 195, 'dash');
         }
       }
     if (s.phase !== 'playing') return;
@@ -1262,6 +1311,9 @@ window.Game = (() => {
     prizePool,
     spin,
     drawPrize,
+    openRewardChest,
+    chooseReward,
+    removeRewardWeapon,
     storyAction: () => !!s?.story && StoryRun.action(s, storyHooks),
     storyPrompt: () => s?.story ? StoryRun.prompt(s) : '',
     setKey,

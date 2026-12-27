@@ -1537,7 +1537,7 @@ window.Catalog = {
       "coinChance": 0.29,
       "coinChancePerSeven": 0.10,
       "duration": 180.0,
-      "spinCost": 5.0,
+      "spinCost": 1,
       "victory": "surviveAndClear",
       "waveSeconds": 30.0,
       "waves": [
@@ -1578,7 +1578,7 @@ window.Catalog = {
           "interval": 0.78
         }
       ],
-      "weaponSlots": 4.0
+      "weaponSlots": 9
     }
   },
   "weapons": {

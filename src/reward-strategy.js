@@ -142,7 +142,8 @@ window.RewardStrategy = (() => {
       const result = strategy.choiceResult;
       const reward = result.rewards.find(r => r.lineId === entry.lineId);
       Object.assign(reward, xpReward(state, result, entry.lineId, entry.multiplier), { convertedFrom: 'weapon' });
-      reward.detail = '武器池已领完，' + reward.detail;
+      result.board.fill(reward.icon, entry.lineId * 3, entry.lineId * 3 + 3);
+      reward.detail = '当前没有可选武器，' + reward.detail;
       strategy.pending.shift();
       summary(result);
     }
