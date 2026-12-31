@@ -1281,7 +1281,18 @@
       "collectGap": 17,
       "relicCollect": 25,
       "relicDelay": 0.45,
-      "coinChainWindow": 0.42
+      "coinChainWindow": 0.42,
+      "pitch": [1, 1.122, 1.26, 1.498, 1.682, 2]
+    },
+    "spawn": {
+      "rangeX": 0.59,
+      "rangeY": 0.64,
+      "minDistance": 190,
+      "fallbackX": 300,
+      "fallbackY": 230,
+      "edgeX": 35,
+      "edgeTop": 40,
+      "edgeBottom": 35
     },
     "camera": {
       "hitStopWindow": 0.32,
