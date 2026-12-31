@@ -62,9 +62,15 @@ window.StoryJackpot = (() => {
     };
   }
   function draw(state, random = Math.random, config, previewCount = null) {
-    return drawBoard(state, (sevens, eligible, odds) => previewCount === null
-      ? SlotOdds.sample(odds, sevens, random, eligible) : SlotOdds.preview(odds, sevens, previewCount, random, eligible),
-      config ?? SlotOdds.load(mode(state)));
+    const [odds, notice] = config ? [config, ''] : SlotOdds.loadWithNotice(mode(state));
+    const reward = drawBoard(state, (sevens, eligible) => previewCount === null
+      ? SlotOdds.sample(odds, sevens, random, eligible) : SlotOdds.preview(odds, sevens, previewCount, random, eligible), odds);
+    // A repaired save only matters once per run; surface it with the first spin.
+    if (reward && notice && !state.oddsNotice) {
+      state.oddsNotice = true;
+      reward.notice = notice;
+    }
+    return reward;
   }
   function settleBoard(state, result, price, xp) {
     const rewards = result.winningLines.map(lineId => {

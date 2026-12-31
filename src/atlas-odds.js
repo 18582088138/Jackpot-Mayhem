@@ -126,6 +126,9 @@ window.AtlasOdds = (() => {
     const totalOutput = get('odds-total');
     totalOutput.textContent = '草稿合计 ' + percent(total) + gap;
     totalOutput.dataset.invalid = String(Boolean(error));
+    get('odds-scope').textContent = location.protocol === 'file:'
+      ? '当前以离线方式打开图鉴：游戏也需双击 index.html 打开，这里的修改才能互通。经本地服务器打开的游戏读不到离线图鉴的保存。'
+      : '保存仅写入当前地址（' + location.origin + '）。游戏需用同一地址打开；换用 localhost 或离线文件打开时互不相通。';
     get('odds-status').textContent = error || message || (isDirty() ? '草稿尚未应用。' : '当前配置已生效。');
     get('odds-apply').disabled = Boolean(error) || !isDirty();
     get('odds-simulate').disabled = Boolean(error) || Boolean(simulation);
@@ -264,7 +267,7 @@ window.AtlasOdds = (() => {
     try {
       SlotOdds.save(mode, state.draft);
       state.saved = structuredClone(state.draft);
-      update('已保存到本机，下一次摇奖生效。');
+      update('已保存' + (mode === 'story' ? '正式局' : '三分钟测试局') + '赔率到本机，下一次摇奖生效。');
     } catch (error) {
       update('保存失败：' + error.message);
     }

@@ -1174,6 +1174,12 @@ body:has(dialog[open]) {
   color: var(--muted);
   font-size: 12px;
 }
+.odds-scope {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  opacity: .82;
+}
 .odds-summary {
   display: flex;
   gap: 30px;
