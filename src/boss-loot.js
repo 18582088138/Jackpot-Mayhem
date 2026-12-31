@@ -83,7 +83,7 @@ window.BossLoot = (() => {
         if (item.charges === spec.count && !item.focus) item.focus = focus;
       }
       if (s.time < item.ready || (spec.event !== 'time' && item.charges < spec.count)) continue;
-      const target = item.focus || nearest(s.player.x, s.player.y);
+      const target = item.focus || nearest(s.player.x, s.player.y, 480);
       if (!target || Math.hypot(target.x - s.player.x, target.y - s.player.y) > 480) {
         item.focus = null;
         continue;

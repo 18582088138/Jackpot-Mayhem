@@ -1250,5 +1250,57 @@
         ]
       ]
     }
+  },
+  "tuning": {
+    "player": {
+      "dashSpeed": 760,
+      "dashTime": 0.185,
+      "dashCooldown": 2.8,
+      "dashCooldownMin": 0.5,
+      "dashBufferCheck": 0.13,
+      "dashBuffer": 0.14,
+      "dashInvul": 0.23,
+      "hurtInvul": 0.85,
+      "hurtFlash": 0.26,
+      "hurtKnockback": 110,
+      "hurtKnockbackDecay": 12
+    },
+    "contact": {
+      "enemyKnockbackMax": 280,
+      "bossResistance": 0.32,
+      "stunHeavy": 0.12,
+      "stunLight": 0.045,
+      "attackCooldown": 0.72,
+      "reach": 12
+    },
+    "pickup": {
+      "relicAttract": 104,
+      "chaseBase": 150,
+      "chaseMax": 550,
+      "chaseGain": 1450,
+      "collectGap": 17,
+      "relicCollect": 25,
+      "relicDelay": 0.45,
+      "coinChainWindow": 0.42
+    },
+    "camera": {
+      "hitStopWindow": 0.32,
+      "hitStopMax": 4,
+      "shakeDecay": 22,
+      "shakeWobble": 56
+    },
+    "quality": {
+      "dropThreshold": 23,
+      "raiseThreshold": 18,
+      "dropStep": 0.12,
+      "raiseStep": 0.08,
+      "minScale": 0.64,
+      "checkDelay": 1500,
+      "raiseDelay": 4500,
+      "calmEnemies": 24,
+      "maxSteps": 8,
+      "maxFrameDelta": 0.12,
+      "hudInterval": 0.12
+    }
   }
 }

@@ -47,7 +47,6 @@
     toastTimer,
     relicToastUntil = 0,
     inventorySignature = '',
-    lastDash = '',
     guideFromPause = false,
     spinning = false;
   let spinInBag = false, previousSevens = -1, reelStrips, spinElapsed = 0, pocketTimer;
@@ -289,21 +288,53 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
   }
   const tempHpColors = ['#70e4dc', '#ffcd58', '#c49cfa', '#abdf79'];
+  // HUD writes are throttled to ~8 Hz; skip DOM calls when the serialized value
+  // has not changed. Reset clears the cache so the next pass rewrites everything.
+  const hudText = new Map();
+  function setText(el, value) {
+    if (hudText.get(el) !== value) {
+      hudText.set(el, value);
+      el.textContent = value;
+    }
+  }
+  function setWidth(el, value) {
+    const text = value + '%';
+    if (hudText.get(el) !== text) {
+      hudText.set(el, text);
+      el.style.width = text;
+    }
+  }
+  function setHidden(el, value) {
+    const text = value ? '1' : '';
+    if (hudText.get(el) !== text) {
+      hudText.set(el, text);
+      el.hidden = value;
+    }
+  }
+  const pointerCoarse = matchMedia('(pointer:coarse)').matches;
   function healthHud(p) {
-    get('hp').textContent = Math.ceil(p.hp) + ' / ' + p.maxHp;
-    get('hp-fill').style.width = (p.hp / p.maxHp) * 100 + '%';
+    setText(get('hp'), Math.ceil(p.hp) + ' / ' + p.maxHp);
+    setWidth(get('hp-fill'), (p.hp / p.maxHp) * 100);
     const temp = p.tempHp || 0;
     const track = get('temp-hp-track'), label = get('temp-hp-label');
-    track.hidden = label.hidden = temp <= 0;
+    setHidden(track, temp <= 0);
+    setHidden(label, temp <= 0);
     if (track.hidden) return;
     const layer = Math.ceil(temp / p.maxHp);
     const top = temp - (layer - 1) * p.maxHp;
     const color = tempHpColors[(layer - 1) % tempHpColors.length];
-    track.style.setProperty('--temp-hp-color', color);
-    label.style.setProperty('--temp-hp-color', color);
-    track.style.backgroundColor = layer === 1 ? 'transparent' : tempHpColors[(layer - 2) % tempHpColors.length];
-    get('temp-hp-fill').style.width = (top / p.maxHp) * 100 + '%';
-    label.textContent = '临时 +' + Math.ceil(temp) + ' · ' + layer + '层';
+    if (hudText.get(track) !== color) {
+      hudText.set(track, color);
+      track.style.setProperty('--temp-hp-color', color);
+      label.style.setProperty('--temp-hp-color', color);
+    }
+    const under = layer === 1 ? 'transparent' : tempHpColors[(layer - 2) % tempHpColors.length];
+    if (hudText.get(label) !== under) {
+      hudText.set(label, under);
+      track.style.backgroundColor = under;
+    }
+    setWidth(get('temp-hp-fill'), (top / p.maxHp) * 100);
+    setText(label, '临时 +' + Math.ceil(temp) + ' · ' + layer + '层');
   }
   function hud() {
     const s = Game.state,
@@ -316,60 +347,67 @@
       }
     }
     else mapHud(s);
-    get('time').textContent = fmt(s.time);
-    get('wave').textContent = String(s.wave).padStart(2, '0');
-    get('kills').textContent = s.kills;
-    get('coins').textContent = s.coins;
+    setText(get('time'), fmt(s.time));
+    setText(get('wave'), String(s.wave).padStart(2, '0'));
+    setText(get('kills'), s.kills);
+    setText(get('coins'), s.coins);
     const cost = spinCost(s);
-    get('story-case').querySelector('.price-plate b').textContent = cost;
-    get('wallet-cost').textContent = s.story ? ' 枚' : ' / ' + cost;
+    setText(get('story-case').querySelector('.price-plate b'), cost);
+    setText(get('wallet-cost'), s.story ? ' 枚' : ' / ' + cost);
     [...get('lamps').children].forEach((el, i) => el.classList.toggle('on', i < s.coins));
     const pending = RewardUI.pending(s);
     const ready = s.phase === 'playing' && !spinning && (pending > 0 || s.coins >= cost);
     const chest = get('open-reward-chest');
-    chest.hidden = spinning || !pending;
-    chest.textContent = '打开武器宝箱（' + pending + '）';
-    chest.disabled = !ready;
+    const hideChest = spinning || !pending;
+    if (chest.hidden !== hideChest) chest.hidden = hideChest;
+    setText(chest, '打开武器宝箱（' + pending + '）');
+    if (chest.disabled !== !ready) chest.disabled = !ready;
     RewardUI.renderEquipment(get('reward-hud'), s);
     get('spin').classList.toggle('ready', ready);
-    get('touch-spin').classList.toggle('ready', ready);
+    const touchSpin = get('touch-spin');
+    touchSpin.classList.toggle('ready', ready);
     const action = spinning ? '摇奖中…' : pending ? '打开武器宝箱' : '投入 ' + cost + ' 币 · 摇奖';
-    get('spin').querySelector('span').textContent = action;
-    get('touch-spin').setAttribute('aria-label', action);
-    get('spin-note').textContent = StoryUI.lineSummary(sevensHeld(s));
-    get('level').textContent = s.level;
-    healthHud(p);
-    get('xp').textContent = s.xp + ' / ' + s.need;
-    get('xp-fill').style.width = (s.xp / s.need) * 100 + '%';
-    const dash = p.dashCd > 0.01 ? p.dashCd.toFixed(1) + ' s' : '冲刺就绪';
-    if (lastDash !== dash) {
-      get('dash-state').textContent = dash;
-      lastDash = dash;
+    setText(get('spin').querySelector('span'), action);
+    if (hudText.get(touchSpin) !== action) {
+      hudText.set(touchSpin, action);
+      touchSpin.setAttribute('aria-label', action);
     }
+    setText(get('spin-note'), StoryUI.lineSummary(sevensHeld(s)));
+    setText(get('level'), s.level);
+    healthHud(p);
+    setText(get('xp'), s.xp + ' / ' + s.need);
+    setWidth(get('xp-fill'), (s.xp / s.need) * 100);
+    setText(get('dash-state'), p.dashCd > 0.01 ? p.dashCd.toFixed(1) + ' s' : '冲刺就绪');
     const boss = s.enemies.find((e) => e.boss && !e.dead),
       bar = get('boss-bar');
-    bar.hidden = !boss;
+    setHidden(bar, !boss);
     if (boss) {
       const entry = Catalog.enemies[boss.type] || boss;
       const beat = BossAttacks.exposed(boss) ? '收招 · 易伤' :
         boss.wind > 0 || boss.charge > 0 || boss.followThrough > 0 ? entry.attack : '';
       const name = boss.grade === 'final' ? '安可先生 · 第 ' + boss.act + ' 幕' :
         boss.grade === 'pursuer' ? StoryPark.venues[boss.venueId].pursuerName : entry.name || boss.type;
-      bar.firstElementChild.textContent = name + (beat && !['pursuer', 'final'].includes(boss.grade) ? ' · ' + beat : '');
-      bar.lastElementChild.style.width = (boss.hp / boss.maxHp) * 100 + '%';
+      setText(bar.firstElementChild, name + (beat && !['pursuer', 'final'].includes(boss.grade) ? ' · ' + beat : ''));
+      setWidth(bar.lastElementChild, (boss.hp / boss.maxHp) * 100);
     }
     const cap = document.querySelector('.world-caption');
     cap.hidden = s.phase !== 'ready' && !(s.phase === 'paused' && s.resumeTo === 'ready');
-    get('scene-text').textContent = matchMedia('(pointer:coarse)').matches ? '拖动开始游园' : '移动开始游园';
-    get('live-label').textContent = {
+    setText(get('scene-text'), pointerCoarse ? '拖动开始游园' : '移动开始游园');
+    setText(get('live-label'), {
       ready: '游园开放',
       playing: '游园进行中',
       paused: '已暂停',
       over: '游园结束',
       won: '通关',
-    }[s.phase];
-    get('pause').firstElementChild.innerHTML = icon(s.phase === 'paused' ? 'play' : 'pause');
-    const signature = JSON.stringify(s.weapons) + s.relics.join();
+    }[s.phase]);
+    const pauseIcon = s.phase === 'paused' ? 'play' : 'pause';
+    if (hudText.get(get('pause')) !== pauseIcon) {
+      hudText.set(get('pause'), pauseIcon);
+      get('pause').firstElementChild.innerHTML = icon(pauseIcon);
+    }
+    let signature = '';
+    for (const id in s.weapons) signature += id + ':' + s.weapons[id] + ',';
+    signature += s.relics.join();
     if (signature !== inventorySignature) {
       inventorySignature = signature;
       const ids = Object.keys(s.weapons);
@@ -966,6 +1004,7 @@
       clearTimeout(toastTimer);
       relicToastUntil = 0;
       get('toast').classList.remove('show');
+      hudText.clear();
       inventorySignature = '';
     }
   });

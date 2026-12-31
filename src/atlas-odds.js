@@ -147,8 +147,8 @@ window.AtlasOdds = (() => {
     const totalOutput = get('odds-total');
     totalOutput.textContent = '草稿合计 ' + percent(total) + gap;
     totalOutput.dataset.invalid = String(Boolean(error));
-    get('odds-status').textContent = error || message || (isDirty() ? '草稿尚未应用。' : '当前配置已生效。');
-    get('odds-apply').disabled = Boolean(error) || !isDirty();
+    get('odds-status').textContent = error || message || (isDirty() ? '草稿尚未应用。' : states[mode].notice || '当前配置已生效。');
+    get('odds-apply').disabled = Boolean(error) || (!isDirty() && !states[mode].notice);
     get('odds-simulate').disabled = Boolean(error) || Boolean(simulation);
     const lab = get('odds-lab');
     lab.setAttribute('aria-disabled', String(Boolean(error)));
@@ -171,9 +171,9 @@ window.AtlasOdds = (() => {
   function selectMode(next) {
     clearSimulation();
     mode = next;
-    const saved = RewardOdds.load(mode);
-    if (!states[mode] || !isDirty()) states[mode] = { saved, draft: structuredClone(saved) };
-    else states[mode].saved = saved;
+    const [saved, notice] = RewardOdds.loadWithNotice(mode);
+    if (!states[mode] || !isDirty()) states[mode] = { saved, draft: structuredClone(saved), notice };
+    else Object.assign(states[mode], { saved, notice });
     for (const button of document.querySelectorAll('[data-odds-mode]')) {
       button.setAttribute('aria-pressed', String(button.dataset.oddsMode === mode));
     }
@@ -187,16 +187,16 @@ window.AtlasOdds = (() => {
   }
   function refreshSaved() {
     if (!active) return;
-    const saved = RewardOdds.load(mode);
-    if (fields.every(({ section, key }) => states[mode].saved[section][key] === saved[section][key])) return;
+    const [saved, notice] = RewardOdds.loadWithNotice(mode);
+    if (notice === states[mode].notice && fields.every(({ section, key }) => states[mode].saved[section][key] === saved[section][key])) return;
     const dirty = isDirty();
-    states[mode].saved = saved;
+    Object.assign(states[mode], { saved, notice });
     if (!dirty) {
       clearSimulation();
       states[mode].draft = structuredClone(saved);
       syncInputs();
     }
-    update(dirty ? '生效配置已更新，你的草稿仍可编辑。' : '已载入最新生效配置。');
+    update(dirty ? '生效配置已更新，你的草稿仍可编辑。' : notice || '已载入最新生效配置。');
   }
   function showResults(job) {
     const { counts, ids, chests, conversions, chestCounts, candidates } = job;
@@ -316,7 +316,8 @@ window.AtlasOdds = (() => {
     try {
       RewardOdds.save(mode, state.draft);
       state.saved = structuredClone(state.draft);
-      update('已保存到本机，下一次摇奖生效。');
+      state.notice = '';
+      update('已保存' + (mode === 'story' ? '正式局' : '三分钟测试局') + '赔率到本机，下一次摇奖生效。');
     } catch (error) {
       update('保存失败：' + error.message);
     }
@@ -333,6 +334,7 @@ window.AtlasOdds = (() => {
     update();
   };
   get('odds-simulate').onclick = simulate;
+  get('odds-scope').textContent = RewardOdds.storageScope();
   window.addEventListener('focus', refreshSaved);
   window.addEventListener('storage', refreshSaved);
   return { setActive };

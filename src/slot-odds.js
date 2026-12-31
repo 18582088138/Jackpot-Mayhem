@@ -39,13 +39,35 @@ window.SlotOdds = (() => {
     if (mode !== 'story' && mode !== 'test') throw Error('请选择正式局或测试局。');
     return 'jackpot.slot-odds.v1.' + mode;
   }
-  function load(mode) {
+  // Older saves can miss weapons or buffs added later. Fill such gaps from the
+  // defaults instead of discarding the whole save, and surface a one-line notice.
+  function loadWithNotice(mode) {
     const key = storageKey(mode);
+    let saved = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(key));
-      if (saved && !validate(saved)) return saved;
+      saved = JSON.parse(localStorage.getItem(key));
     } catch {}
-    return defaults();
+    if (!saved || typeof saved !== 'object') return [defaults(), ''];
+    const base = defaults();
+    const repaired = { rates: {}, weapons: {}, buffs: {} };
+    let changed = false;
+    for (const key2 of ['weapon', 'buff', 'heal', 'miss']) {
+      const rate = saved.rates?.[key2];
+      if (Number.isFinite(rate) && rate >= 0 && rate <= 100) repaired.rates[key2] = rate;
+      else { repaired.rates[key2] = base.rates[key2]; changed = true; }
+    }
+    for (const [group, ids] of [['weapons', weaponIds], ['buffs', buffIds]]) {
+      for (const id of ids) {
+        const weight = saved[group]?.[id];
+        if (Number.isFinite(weight) && weight >= 0) repaired[group][id] = weight;
+        else { repaired[group][id] = base[group][id]; changed = true; }
+      }
+    }
+    if (validate(repaired)) return [defaults(), '本机保存的赔率无法使用，已恢复默认值。'];
+    return [repaired, changed ? '本机保存的赔率缺少新内容，已按默认补齐缺失项。' : ''];
+  }
+  function load(mode) {
+    return loadWithNotice(mode)[0];
   }
   function save(mode, config) {
     const error = validate(config);
@@ -149,5 +171,5 @@ window.SlotOdds = (() => {
     const odds = count && config.rates.miss === 100 ? { ...config, rates: { weapon: 0, buff: 0, heal: 100, miss: 0 } } : config;
     return buildBoard(odds, sevens, pick(layouts, random), random, eligible);
   }
-  return { lines, buffs, defaults, load, save, validate, enabledLines, judge, kind, sample, preview };
+  return { lines, buffs, defaults, load, loadWithNotice, save, validate, enabledLines, judge, kind, sample, preview };
 })();

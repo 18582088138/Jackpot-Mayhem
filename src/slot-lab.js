@@ -20,7 +20,8 @@
     return role;
   }
   for (const which of ['story', 'test']) {
-    sessions[which] = { role: newRole(which), config: RewardOdds.load(which), last: null, message: '' };
+    const [config, message] = RewardOdds.loadWithNotice(which);
+    sessions[which] = { role: newRole(which), config, last: null, message, draft: false };
   }
   const session = () => sessions[mode];
   const sevens = () => session().role.rewardStrategy.sevens;
@@ -35,10 +36,11 @@
   if (Number.isInteger(importedSevens) && importedSevens >= 0 && importedSevens <= 3) setSevens(importedSevens);
   if (params.has('config')) {
     try {
-      const config = JSON.parse(params.get('config'));
-      if (RewardOdds.validate(config)) throw Error();
-      session().config = config;
-      session().message = '已载入图鉴草稿，本次试摇直接使用。';
+      const imported = RewardOdds.complete(JSON.parse(params.get('config')));
+      if (!imported) throw Error();
+      session().config = imported.config;
+      session().draft = true;
+      session().message = imported.missing ? '已载入图鉴草稿，缺少的奖池项目已按默认值补齐。' : '已载入图鉴草稿，本次试摇直接使用。';
     } catch {
       session().message = '链接中的草稿无效，已载入当前游戏赔率。';
     }
@@ -254,11 +256,13 @@
     const { config } = session();
     if (input.dataset.rate) config.rates[input.dataset.rate] = input.valueAsNumber;
     else config[input.dataset.group][input.dataset.key] = input.valueAsNumber;
+    session().draft = true;
     session().message = '草稿将在下一次试摇使用。';
     actionControls();
   };
   get('default').onclick = () => {
     session().config = RewardOdds.defaults();
+    session().draft = true;
     session().message = '试机草稿已恢复默认概率和权重。';
     oddsFields();
     actionControls();
@@ -266,6 +270,7 @@
   get('apply').onclick = () => {
     try {
       RewardOdds.save(mode, session().config);
+      session().draft = false;
       session().message = modeName() + '赔率已保存，游戏下一摇生效。';
     } catch (error) {
       session().message = '保存失败，' + error.message;
@@ -285,6 +290,22 @@
   document.addEventListener('visibilitychange', () => { previousFrame = null; scene(); });
   window.addEventListener('pagehide', () => Sound.setScene(null));
   window.addEventListener('pageshow', () => { previousFrame = null; scene(); });
+  window.addEventListener('storage', ({ key }) => {
+    for (const [which, state] of Object.entries(sessions)) {
+      if (state.draft || (key !== null && key !== RewardOdds.storageKey(which))) continue;
+      const [config, notice] = RewardOdds.loadWithNotice(which);
+      state.config = config;
+      state.message = notice || '已载入最新保存的奖池赔率。';
+      if (which === mode) {
+        oddsFields();
+        actionControls();
+      }
+    }
+  });
+  const scope = document.createElement('p');
+  scope.className = 'odds-note';
+  scope.textContent = RewardOdds.storageScope();
+  get('config-status').closest('.apply-row').after(scope);
   soundLabel();
   refresh();
   requestAnimationFrame(frame);
