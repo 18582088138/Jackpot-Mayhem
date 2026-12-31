@@ -1580,6 +1580,77 @@ window.Catalog = {
       "weaponSlots": 4.0
     }
   },
+  "tuning": {
+    "camera": {
+      "hitStopMax": 4,
+      "hitStopWindow": 0.32,
+      "shakeDecay": 22,
+      "shakeWobble": 56
+    },
+    "contact": {
+      "attackCooldown": 0.72,
+      "bossResistance": 0.32,
+      "enemyKnockbackMax": 280,
+      "reach": 12,
+      "stunHeavy": 0.12,
+      "stunLight": 0.045
+    },
+    "pickup": {
+      "chaseBase": 150,
+      "chaseGain": 1450,
+      "chaseMax": 550,
+      "coinChainWindow": 0.42,
+      "collectGap": 17,
+      "relicAttract": 104,
+      "relicCollect": 25,
+      "relicDelay": 0.45,
+      "pitch": [
+        1,
+        1.122,
+        1.26,
+        1.498,
+        1.682,
+        2
+      ]
+    },
+    "player": {
+      "dashBuffer": 0.14,
+      "dashBufferCheck": 0.13,
+      "dashCooldown": 2.8,
+      "dashCooldownMin": 0.5,
+      "dashInvul": 0.23,
+      "dashSpeed": 760,
+      "dashTime": 0.185,
+      "hurtFlash": 0.26,
+      "hurtInvul": 0.85,
+      "hurtKnockback": 110,
+      "hurtKnockbackDecay": 12
+    },
+    "quality": {
+      "calmEnemies": 24,
+      "checkDelay": 1500,
+      "dropStep": 0.12,
+      "dropThreshold": 23,
+      "hudInterval": 0.12,
+      "maxFrameDelta": 0.12,
+      "maxSteps": 8,
+      "minScale": 0.64,
+      "raiseDelay": 4500,
+      "raiseStep": 0.08,
+      "raiseThreshold": 18
+    },
+    "spawn": {
+      "edgeBottom": 35,
+      "edgeTop": 40,
+      "edgeX": 35,
+      "fallbackX": 300,
+      "fallbackY": 230,
+      "minDistance": 190,
+      "rangeX": 0.59,
+      "rangeY": 0.64
+    }
+  },
+
   "weapons": {
     "accordion": {
       "color": "#a2a7ca",
