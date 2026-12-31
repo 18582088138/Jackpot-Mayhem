@@ -3,3 +3,7 @@ godot/.godot/
 __pycache__/
 *.blend1
 
+# 第三方调研克隆（约 383MB）与生成器账本/帧缓存
+art-source/vendor/
+.forge/
+art-source/demo/frames/
